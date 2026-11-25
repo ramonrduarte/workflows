@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-10-23T13:05:18.000Z",
+  "updatedAt": "2026-11-25T18:39:00.010Z",
   "createdAt": "2026-07-21T13:23:13.112Z",
   "id": "JHkKj4oreB7n4U0g",
   "name": "ML → Chatwoot (Perguntas e Mensagens)",
@@ -9,43 +9,19 @@
   "nodes": [
     {
       "parameters": {
-        "chatId": "1430489383",
-        "text": "={{ $('Notificacao1').item.json.body.topic.replace(/_/g, '\\\\_') }}",
-        "additionalFields": {
-          "appendAttribution": false
-        }
-      },
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        3520,
-        496
-      ],
-      "id": "6aa37b51-a982-43ba-bdc8-064f5b41c6c9",
-      "name": "Envia Mensagem",
-      "webhookId": "64f1abc4-8803-4f0a-92c7-a95e19318b95",
-      "credentials": {
-        "telegramApi": {
-          "id": "3Mj9CK39TaYbU5UW",
-          "name": "Telegram Monbot"
-        }
-      }
-    },
-    {
-      "parameters": {
         "content": "## ML → Chatwoot\n1. Preencha o nó **Config** (token do Chatwoot e IDs das 2 caixas de entrada).\n2. Desative o workflow antigo que usa o mesmo path de webhook.\n3. Ative este workflow (a URL de notificação no ML não muda).\n\n**Perguntas**: 1 conversa por pergunta (caixa ML Perguntas).\n**Mensagens**: 1 conversa por pack/pedido (caixa ML Mensagens).",
         "height": 260,
         "width": 520,
         "color": 4
       },
-      "name": "Nota db2d8f",
+      "name": "Nota f92538",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -1328,
-        -352
+        -1120,
+        -288
       ],
-      "id": "b46c78d9-8109-4669-aeca-4837f808c530"
+      "id": "58375e5e-ef40-4f97-9c45-8b889f58f05c"
     },
     {
       "parameters": {
@@ -57,11 +33,1510 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        -1328,
-        80
+        -1120,
+        144
       ],
       "webhookId": "9be0fe0b-15c2-494b-bd05-aa9361194f8f",
-      "id": "fcc68d35-edfa-4cb5-89eb-274ef2d0a237"
+      "id": "7adabceb-64f9-4533-9fd2-44a21951d709"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4c6883e3-f4f8-43e7-adbd-e98020d3d9da",
+                    "leftValue": "={{ $('Notificacao').first().json.body.topic }}",
+                    "rightValue": "questions",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "questions"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6db65125-6053-4875-b13c-c385f1e9af44",
+                    "leftValue": "={{ $('Notificacao').first().json.body.topic }}",
+                    "rightValue": "messages",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "messages"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Topico",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -672,
+        144
+      ],
+      "id": "14fd3ef6-afd6-4995-b0df-25c5d78923ee"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadolibre.com{{ $('Notificacao').first().json.body.resource }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_version",
+              "value": "4"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "ML Busca Pergunta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -432,
+        -160
+      ],
+      "id": "3e1fe64e-9ca1-4c05-a2f3-48ba76a16605",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "aO6INQpjYKkRmASl",
+          "name": "Token Mercado Livre Adrofecha"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/filter",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ payload: [{ attribute_key: 'ml_question_id', attribute_model: 'customized', custom_attribute_type: '', filter_operator: 'equal_to', values: [String($json.id)], query_operator: null }] }) }}",
+        "options": {}
+      },
+      "name": "CW Busca Conversa Pergunta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -192,
+        -160
+      ],
+      "alwaysOutputData": true,
+      "id": "e5577b53-31e4-4f8b-a216-e48409f373fb"
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = $('ML Busca Pergunta').first().json;\nconst lista = $input.first().json.payload || [];\nconst conv = lista.find(c => String(c.custom_attributes?.ml_question_id) === String(q.id)) || null;\n\nlet acao = 'ignorar';\nif (!conv && q.status === 'UNANSWERED') acao = 'criar';\nelse if (conv && conv.status !== 'resolved' && q.status !== 'UNANSWERED') acao = 'fechar';\n\nreturn [{ json: { acao, pergunta: q, conversation_id: conv ? conv.id : null } }];\n"
+      },
+      "name": "Decide Pergunta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -160
+      ],
+      "id": "93cdac5b-5a24-4733-bddb-c6a311828f4b"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3fee3c58-95bd-4c09-ac16-6d4473c29a2d",
+                    "leftValue": "={{ $json.acao }}",
+                    "rightValue": "criar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "criar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ad3429c2-2f8b-4439-83d3-7c50efc085c5",
+                    "leftValue": "={{ $json.acao }}",
+                    "rightValue": "fechar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "fechar"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Acao Pergunta",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        288,
+        -160
+      ],
+      "id": "a77d5d23-56c5-4722-b68a-13005d9e55d1"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadolibre.com/items/{{ $json.pergunta.item_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {}
+      },
+      "name": "ML Busca Anuncio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        -288
+      ],
+      "id": "848359c3-5b85-4637-9be5-ddc12a051aa4",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "aO6INQpjYKkRmASl",
+          "name": "Token Mercado Livre Adrofecha"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadolibre.com/users/{{ $('Decide Pergunta').first().json.pergunta.from.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {}
+      },
+      "name": "ML Busca Comprador",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        752,
+        -288
+      ],
+      "id": "d7baeffa-d5c3-4bb2-b33d-59c9081f5caa",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "aO6INQpjYKkRmASl",
+          "name": "Token Mercado Livre Adrofecha"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst p = $('Decide Pergunta').first().json.pergunta;\nconst item = $('ML Busca Anuncio').first().json || {};\nconst user = $('ML Busca Comprador').first().json || {};\n\nconst brl = v => v == null ? '-' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\nconst nota = [\n  '❓ Pergunta do Mercado Livre',\n  `📦 ${item.title || p.item_id}`,\n  `💰 ${brl(item.price)} | Estoque: ${item.available_quantity ?? '-'} | Status: ${item.status ?? '-'}`,\n  item.permalink ? `🔗 ${item.permalink}` : null,\n  '',\n  'Responda nesta conversa: a resposta vai para o ML e a conversa é resolvida automaticamente.',\n  'Atenção: o ML aceita apenas UMA resposta por pergunta (sem telefone, e-mail ou links externos).',\n].filter(x => x !== null).join('\\n');\n\nreturn [{ json: {\n  tipo: 'pergunta',\n  buyer_id: String(p.from.id),\n  nome: user.nickname || `Comprador ML ${p.from.id}`,\n  inbox_id: Number(cfg.inbox_perguntas),\n  nota,\n} }];\n"
+      },
+      "name": "Contato Pergunta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -288
+      ],
+      "id": "16d998c2-ffb3-4ba9-8822-6ee6e51bacfa"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Pergunta').first().json.conversation_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "CW Lista Msgs Pergunta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        -48
+      ],
+      "alwaysOutputData": true,
+      "id": "00eb6c74-536d-4665-b085-1653a1b1a5ce",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// client_message_id torna a criação idempotente: reenvio do ML não duplica.\nconst cmid = s => ('ml_' + String(s)).replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 128);\nconst TEXTO_ANEXO = 'Segue anexo.'; // texto usado quando o agente envia só anexo\nconst norm = s => String(s || '').toLowerCase().replace(/\\s+/g, '');\nconst attrs = m => { try { return typeof m.content_attributes === 'string' ? JSON.parse(m.content_attributes) : (m.content_attributes || {}); } catch (e) { return {}; } };\n// true quando um agente já escreveu este mesmo texto no Chatwoot (mensagem que saiu do Chatwoot para o ML)\nfunction jaExisteNoChatwoot(resp, texto) {\n  const lista = Array.isArray(resp?.payload) ? resp.payload : [];\n  const alvo = norm(texto);\n  if (!alvo) return false;\n  const limite = Date.now() / 1000 - 4 * 24 * 3600;\n  return lista.some(m => (m.message_type === 1 || m.message_type === 'outgoing') && !m.private\n    && !attrs(m).origem_ml && norm(m.content || TEXTO_ANEXO) === alvo && Number(m.created_at || 0) >= limite);\n}\n\nconst q = $('Decide Pergunta').first().json.pergunta;\nlet out;\nif (q.status === 'ANSWERED') {\n  const resposta = q.answer?.text || '';\n  // Se a resposta saiu do Chatwoot, ela já está na conversa: só resolve.\n  out = jaExisteNoChatwoot($input.first().json, resposta)\n    ? { postar: false }\n    : { postar: true, content: '🛒 Respondido pela plataforma do ML:\\n' + resposta, private: true, client_message_id: cmid('q_answer_' + q.id) };\n} else {\n  out = { postar: true, content: `🗑️ Pergunta ficou com status ${q.status} no Mercado Livre.`, private: true,\n          client_message_id: cmid('q_status_' + q.id + '_' + q.status) };\n}\nreturn [{ json: out }];\n"
+      },
+      "name": "Monta Fechamento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        -48
+      ],
+      "id": "3e1aeaef-97f4-47e2-a408-5532ea73ae0a"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5de0af8f-8203-4281-8c02-9f578c57e298",
+              "leftValue": "={{ $json.postar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Postar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        -48
+      ],
+      "id": "38870b73-47ff-4e52-b06f-c797a3f80dcb"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Pergunta').first().json.conversation_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.content, message_type: 'outgoing', private: $json.private, client_message_id: $json.client_message_id, content_attributes: { origem_ml: true } }) }}",
+        "options": {}
+      },
+      "name": "CW Msg Fechamento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        -96
+      ],
+      "id": "dc4931f3-f0d1-40af-b181-f311f380a52f",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Pergunta').first().json.conversation_id }}/toggle_status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'resolved' }) }}",
+        "options": {}
+      },
+      "name": "CW Resolver Pergunta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1408,
+        -48
+      ],
+      "id": "c7057f69-c071-4d70-b54b-725be9d1d216"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadolibre.com/messages/{{ String($('Notificacao').first().json.body.resource).replace(/^\\/?messages\\//, '') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tag",
+              "value": "post_sale"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "ML Busca Mensagem",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -432,
+        432
+      ],
+      "id": "271ba043-8887-436c-ac07-f69fb3f04158",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "aO6INQpjYKkRmASl",
+          "name": "Token Mercado Livre Adrofecha"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nconst m = Array.isArray(r.messages) ? r.messages[0] : r;\nconst seller = Number($('Config').first().json.seller_id);\nconst recursos = m.message_resources || [];\nconst pack = recursos.find(x => x.name === 'packs') || recursos.find(x => x.name === 'orders') || recursos[0] || {};\n// \"sellers\" diz quem vende no pack. Se não for a Adrofecha, é uma COMPRA nossa: ignora.\nconst vendedorPack = Number(recursos.find(x => x.name === 'sellers')?.id || seller);\nconst de = Number(m.from?.user_id);\nconst para = Number(m.to?.user_id);\nconst texto = typeof m.text === 'string' ? m.text : (m.text?.plain || '');\nconst anexos = (m.message_attachments || [])\n  .map(a => ({ id: a.filename, nome: a.original_filename || a.filename, mime: a.type || '' }))\n  .filter(a => a.id);\n\nreturn [{ json: {\n  message_id: m.id,\n  pack_id: pack.id ? String(pack.id) : '',\n  minha_venda: vendedorPack === seller,\n  buyer_id: de === seller ? para : de,\n  do_vendedor: de === seller,\n  cmid: ('ml_msg_' + String(m.id)).replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 120),\n  texto: texto.trim(),\n  data: m.message_date?.created || m.message_date?.received || '',\n  anexos,\n} }];\n"
+      },
+      "name": "Normaliza Mensagem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        432
+      ],
+      "id": "4c344648-bc6e-4dd6-98ec-d7a69f67a133"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a48171e2-e52f-47f7-89c6-a6289c3cf5b7",
+              "leftValue": "={{ !!$json.pack_id && $json.minha_venda }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Tem Pack?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        432
+      ],
+      "id": "b808cf91-9130-4b6f-9902-43f279457d63"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/filter",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ payload: [{ attribute_key: 'ml_pack_id', attribute_model: 'customized', custom_attribute_type: '', filter_operator: 'equal_to', values: [String($json.pack_id)], query_operator: null }] }) }}",
+        "options": {}
+      },
+      "name": "CW Busca Conversa Pack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        288,
+        432
+      ],
+      "alwaysOutputData": true,
+      "id": "e21237d1-fcf9-4270-ac01-1bb67c0bfb41"
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Normaliza Mensagem').first().json;\nconst lista = $input.first().json.payload || [];\nconst conv = lista.find(c => String(c.custom_attributes?.ml_pack_id) === String(m.pack_id)) || null;\nlet acao = 'criar';\nif (conv) acao = m.do_vendedor ? 'espelhar' : 'adicionar';\n// Mensagem nossa sem conversa (ex.: aviso automático \"Despachamos seu pedido\"):\n// não abre conversa nova; ela aparece quando o comprador escrever.\nelse if (m.do_vendedor) return [];\nreturn [{ json: { acao, conversation_id: conv ? conv.id : null } }];\n"
+      },
+      "name": "Decide Mensagem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        432
+      ],
+      "id": "bc7e0df0-bf13-4553-a642-72ff25e157f5"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0a03b57b-14e9-4408-af7d-63758328a008",
+                    "leftValue": "={{ $json.acao }}",
+                    "rightValue": "adicionar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "adicionar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "47b00dd5-d9da-48aa-9d73-00330cde03e6",
+                    "leftValue": "={{ $json.acao }}",
+                    "rightValue": "criar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "criar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "bb61115e-4fce-4676-824a-aab422747ce4",
+                    "leftValue": "={{ $json.acao }}",
+                    "rightValue": "espelhar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "espelhar"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Acao Mensagem",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        752,
+        432
+      ],
+      "id": "9f6a9de4-1a78-484b-8d66-e2227add8008"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Mensagem').first().json.conversation_id }}/toggle_status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'open' }) }}",
+        "options": {}
+      },
+      "name": "CW Reabrir Conversa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        992,
+        336
+      ],
+      "id": "845f7b48-ab3f-4ce9-aedd-a01d6fc49726"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Mensagem').first().json.conversation_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "CW Lista Msgs Pack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        992,
+        752
+      ],
+      "alwaysOutputData": true,
+      "id": "9b8e5a33-e549-40e7-a8ba-7d5e1dfa803a",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// client_message_id torna a criação idempotente: reenvio do ML não duplica.\nconst cmid = s => ('ml_' + String(s)).replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 128);\nconst TEXTO_ANEXO = 'Segue anexo.'; // texto usado quando o agente envia só anexo\nconst norm = s => String(s || '').toLowerCase().replace(/\\s+/g, '');\nconst attrs = m => { try { return typeof m.content_attributes === 'string' ? JSON.parse(m.content_attributes) : (m.content_attributes || {}); } catch (e) { return {}; } };\n// true quando um agente já escreveu este mesmo texto no Chatwoot (mensagem que saiu do Chatwoot para o ML)\nfunction jaExisteNoChatwoot(resp, texto) {\n  const lista = Array.isArray(resp?.payload) ? resp.payload : [];\n  const alvo = norm(texto);\n  if (!alvo) return false;\n  const limite = Date.now() / 1000 - 4 * 24 * 3600;\n  return lista.some(m => (m.message_type === 1 || m.message_type === 'outgoing') && !m.private\n    && !attrs(m).origem_ml && norm(m.content || TEXTO_ANEXO) === alvo && Number(m.created_at || 0) >= limite);\n}\n\nconst m = $('Normaliza Mensagem').first().json;\n// Mensagem enviada pelo Chatwoot volta como notificação do ML: já está na conversa (com os anexos), ignora.\nif (jaExisteNoChatwoot($input.first().json, m.texto)) return [];\nreturn [{ json: { ok: true } }];\n"
+      },
+      "name": "E Eco do Chatwoot?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        752
+      ],
+      "id": "88d0c7f4-d500-45d7-a3b7-bdc10dba6361"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadolibre.com/orders/{{ $('Normaliza Mensagem').first().json.pack_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {}
+      },
+      "name": "ML Busca Pedido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        992,
+        560
+      ],
+      "id": "941d9987-bf22-45be-9544-9ee277ce9100",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "aO6INQpjYKkRmASl",
+          "name": "Token Mercado Livre Adrofecha"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst m = $('Normaliza Mensagem').first().json;\nconst o = $('ML Busca Pedido').first().json || {};\n\nconst brl = v => v == null ? '-' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\nconst itens = (o.order_items || []).map(i => `• ${i.quantity}x ${i.item?.title}`).join('\\n');\nconst nota = [\n  '💬 Mensagem pós-venda do Mercado Livre',\n  `🧾 Pack/Pedido: ${m.pack_id}`,\n  o.id ? `Status: ${o.status} | Total: ${brl(o.total_amount)}` : null,\n  itens || null,\n  o.shipping?.id ? `🚚 Envio: ${o.shipping.id}` : null,\n  '',\n  'Mensagens para o ML têm limite de 350 caracteres. Anexos aceitos: JPG, PNG, PDF e TXT. A conversa fica aberta.',\n].filter(x => x !== null).join('\\n');\n\nreturn [{ json: {\n  tipo: 'mensagem',\n  buyer_id: String(m.buyer_id),\n  nome: o.buyer?.nickname || `Comprador ML ${m.buyer_id}`,\n  inbox_id: Number(cfg.inbox_mensagens),\n  nota,\n} }];\n"
+      },
+      "name": "Contato Mensagem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        560
+      ],
+      "id": "80532375-5d88-4718-9093-9784b3901642"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/contacts/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "=ml_{{ $json.buyer_id }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "CW Busca Contato",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1488,
+        144
+      ],
+      "alwaysOutputData": true,
+      "id": "374a8573-5bfc-45b5-8430-42e3a0530efa"
+    },
+    {
+      "parameters": {
+        "jsCode": "let d;\nfor (const n of ['Contato Pergunta', 'Contato Mensagem']) {\n  try { d = $(n).first().json; if (d) break; } catch (e) {}\n}\nconst ident = `ml_${d.buyer_id}`;\nconst lista = $input.first().json.payload || [];\nconst c = lista.find(x => x.identifier === ident);\nreturn [{ json: { ...d, identifier: ident, contact_id: c ? c.id : null } }];\n"
+      },
+      "name": "Contato Existe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        144
+      ],
+      "id": "7ab2c208-8543-420a-8461-db15c7a77cc3"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8cb33a57-8696-4b7c-af5a-246a8f25ec9e",
+              "leftValue": "={{ !!$json.contact_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Tem Contato?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        144
+      ],
+      "id": "ed96ae1c-f60c-4ac6-9f26-8353d292612d"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/contacts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.nome, identifier: $json.identifier, inbox_id: $json.inbox_id }) }}",
+        "options": {}
+      },
+      "name": "CW Criar Contato",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2144,
+        256
+      ],
+      "id": "95e2a33e-9273-455f-8085-49ce07f20dbc"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Contato Existe').first().json;\nconst j = $input.first().json;\nconst contact_id = d.contact_id ?? j.payload?.contact?.id ?? j.payload?.id ?? j.id;\nreturn [{ json: { ...d, contact_id } }];\n"
+      },
+      "name": "Contato OK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2368,
+        144
+      ],
+      "id": "da40dbb3-3a43-406e-a0dd-ab9ae208f85f"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "84cdd54a-b633-44f1-bb28-7b7613b5f6a9",
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "pergunta",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pergunta"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9aef5409-2e33-4bdd-9562-a6f4aa308b28",
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "mensagem",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "mensagem"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Tipo",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2592,
+        144
+      ],
+      "id": "504b23c1-544a-443d-8645-0a41239ebcd9"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inbox_id: $json.inbox_id, contact_id: $json.contact_id, status: 'open', custom_attributes: { ml_question_id: String($('Decide Pergunta').first().json.pergunta.id), ml_item_id: String($('Decide Pergunta').first().json.pergunta.item_id), ml_buyer_id: $json.buyer_id } }) }}",
+        "options": {}
+      },
+      "name": "CW Criar Conversa Pergunta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2832,
+        -16
+      ],
+      "id": "279dc833-27a7-4ac3-a334-2cfbb449ac77"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('CW Criar Conversa Pergunta').first().json.id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $('Decide Pergunta').first().json.pergunta.text, message_type: 'incoming', client_message_id: 'ml_q_' + $('Decide Pergunta').first().json.pergunta.id, content_attributes: { origem_ml: true } }) }}",
+        "options": {}
+      },
+      "name": "CW Msg Pergunta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3040,
+        -16
+      ],
+      "id": "3c214efc-b890-413c-9fa4-3f3bf18630c9",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('CW Criar Conversa Pergunta').first().json.id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $('Contato OK').first().json.nota, message_type: 'outgoing', private: true }) }}",
+        "options": {}
+      },
+      "name": "CW Nota Anuncio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3264,
+        -16
+      ],
+      "id": "f4ecc1fd-50bd-474a-87cd-83ea92107c97"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inbox_id: $json.inbox_id, contact_id: $json.contact_id, status: 'open', custom_attributes: { ml_pack_id: String($('Normaliza Mensagem').first().json.pack_id), ml_buyer_id: $json.buyer_id } }) }}",
+        "options": {}
+      },
+      "name": "CW Criar Conversa Mensagem",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2832,
+        304
+      ],
+      "id": "45cb5651-2ece-42f1-90e5-aa0b07457bf0"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('CW Criar Conversa Mensagem').first().json.id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $('Contato OK').first().json.nota, message_type: 'outgoing', private: true }) }}",
+        "options": {}
+      },
+      "name": "CW Nota Pedido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3040,
+        304
+      ],
+      "id": "44de663f-4eb5-4556-bfa5-f6bac76a6775"
+    },
+    {
+      "parameters": {
+        "content": "### Mensagem do ML → Chatwoot\nTexto vira 1 mensagem; cada anexo vira 1 mensagem com o arquivo.\n`client_message_id` impede duplicar se o ML reenviar a notificação.",
+        "width": 640,
+        "color": 7
+      },
+      "name": "Nota b510ab",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1472,
+        896
+      ],
+      "id": "00cff358-167a-44a9-a5dd-af54ce945699"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mensagens enviadas pela plataforma do ML entram como NOTA PRIVADA, com data/hora.\nconst fmtData = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };\nconst prefixoPlataforma = s => '🛒 Enviado pela plataforma do ML' + (fmtData(s) ? ' em ' + fmtData(s) : '');\n\nconst m = $('Normaliza Mensagem').first().json;\nlet conversation_id = $('Decide Mensagem').first().json.conversation_id;\nif (!conversation_id) conversation_id = $('CW Criar Conversa Mensagem').first().json.id;\nconst vend = m.do_vendedor;\nreturn [{ json: {\n  conversation_id,\n  message_type: vend ? 'outgoing' : 'incoming',\n  private: vend,  // enviada pela plataforma do ML: nota privada (contexto), não vai ao cliente\n  prefixo: vend ? prefixoPlataforma(m.data) : '',\n  texto: m.texto,\n  cmid: m.cmid,\n  anexos: m.anexos || [],\n} }];\n"
+      },
+      "name": "Prepara Envio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        1104
+      ],
+      "id": "1a82e545-b15b-4f27-90d8-8a6fd8f26c89"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e904939b-c155-451d-bef1-a9c0aeba7ed1",
+              "leftValue": "={{ !!$json.texto }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Tem Texto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1712,
+        1104
+      ],
+      "id": "244f5cba-5726-4178-b645-d7219627ef0d"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $json.conversation_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: ($json.prefixo ? $json.prefixo + '\\n' : '') + $json.texto, message_type: $json.message_type, private: $json.private, client_message_id: $json.cmid, content_attributes: { origem_ml: true } }) }}",
+        "options": {}
+      },
+      "name": "CW Msg Texto",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        1024
+      ],
+      "id": "5edf7f86-d5f8-4944-8d9b-f2aa244f6d5e",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Prepara Envio').first().json;\nreturn (p.anexos || []).map((a, i) => ({ json: {\n  ...a,\n  conversation_id: p.conversation_id,\n  message_type: p.message_type,\n  private: p.private,\n  content: p.private ? p.prefixo + ' (anexo)' : '',\n  cmid: `${p.cmid}_a${i}`,\n} }));\n"
+      },
+      "name": "Lista Anexos ML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2144,
+        1104
+      ],
+      "id": "78d805cd-1ebf-42d1-bb9e-c8008775841d"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadolibre.com/messages/attachments/{{ encodeURIComponent($json.id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tag",
+              "value": "post_sale"
+            },
+            {
+              "name": "site_id",
+              "value": "MLB"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "name": "ML Baixa Anexo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2368,
+        1104
+      ],
+      "id": "f2d6881d-3fbf-4bb9-baf6-227080f48178",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "aO6INQpjYKkRmASl",
+          "name": "Token Mercado Livre Adrofecha"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const lista = $('Lista Anexos ML').all();\nreturn $input.all().map((it, i) => {\n  const a = lista[i]?.json || {};\n  const bin = it.binary?.data;\n  const out = { json: { ...a, baixou: !!bin } };\n  if (bin) {\n    bin.fileName = a.nome || bin.fileName;\n    if (a.mime) bin.mimeType = a.mime;\n    out.binary = { data: bin };\n  }\n  return out;\n});\n"
+      },
+      "name": "Ajusta Anexo ML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2592,
+        1104
+      ],
+      "id": "318abcf7-8dc4-45a8-bd92-39879e7f3f27"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2fb56dbf-736b-46fb-8bc2-3d2499e661a3",
+              "leftValue": "={{ $json.baixou }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Baixou?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2800,
+        1104
+      ],
+      "id": "6e1ee343-9c7c-43ad-b052-49f10398fd6c"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $json.conversation_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{ $json.content }}"
+            },
+            {
+              "name": "message_type",
+              "value": "={{ $json.message_type }}"
+            },
+            {
+              "name": "private",
+              "value": "={{ $json.private ? 'true' : 'false' }}"
+            },
+            {
+              "name": "client_message_id",
+              "value": "={{ $json.cmid }}"
+            },
+            {
+              "name": "content_attributes[origem_ml]",
+              "value": "true"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "attachments[]",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "CW Msg Anexo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3040,
+        1024
+      ],
+      "id": "ecfd3e51-1ed9-4f4b-9e02-7922dca52300",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $json.conversation_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: '📎 Anexo \"' + $json.nome + '\" não pôde ser baixado do ML. Veja no painel.', message_type: $json.message_type, private: !!$json.private, client_message_id: $json.cmid, content_attributes: { origem_ml: true } }) }}",
+        "options": {}
+      },
+      "name": "CW Msg Anexo Falhou",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3040,
+        1200
+      ],
+      "id": "a647345c-2a50-4fde-947d-bcbd1089276b",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "### Histórico do pack\nO ML não avisa mensagens enviadas pela plataforma. A cada webhook do pack, as mensagens nossas dos últimos 3 dias que não estão no Chatwoot entram como nota privada.",
+        "height": 140,
+        "width": 640,
+        "color": 7
+      },
+      "name": "Nota 0d1273",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1472,
+        1312
+      ],
+      "id": "26882bbd-0939-4b65-940e-ae66dbd74f87"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadolibre.com/messages/packs/{{ $('Normaliza Mensagem').first().json.pack_id }}/sellers/{{ $('Config').first().json.seller_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tag",
+              "value": "post_sale"
+            },
+            {
+              "name": "mark_as_read",
+              "value": "false"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            },
+            {
+              "name": "offset",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "ML Historico Inicio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1712,
+        1504
+      ],
+      "alwaysOutputData": true,
+      "id": "f23d2958-bc8c-4481-91c0-78ea54f58621",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "aO6INQpjYKkRmASl",
+          "name": "Token Mercado Livre Adrofecha"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadolibre.com/messages/packs/{{ $('Normaliza Mensagem').first().json.pack_id }}/sellers/{{ $('Config').first().json.seller_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tag",
+              "value": "post_sale"
+            },
+            {
+              "name": "mark_as_read",
+              "value": "false"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            },
+            {
+              "name": "offset",
+              "value": "={{ Math.max(0, ($json.paging?.total || 0) - 50) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "ML Historico Fim",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        1504
+      ],
+      "alwaysOutputData": true,
+      "id": "703cc243-682b-41b9-ae78-3a98ac01f312",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "aO6INQpjYKkRmASl",
+          "name": "Token Mercado Livre Adrofecha"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Prepara Envio').first().json.conversation_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "CW Msgs Conversa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2144,
+        1504
+      ],
+      "alwaysOutputData": true,
+      "id": "2f99ad8a-fde4-4ff1-98cc-ecd4d00e248f",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// client_message_id torna a criação idempotente: reenvio do ML não duplica.\nconst cmid = s => ('ml_' + String(s)).replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 128);\nconst TEXTO_ANEXO = 'Segue anexo.'; // texto usado quando o agente envia só anexo\nconst norm = s => String(s || '').toLowerCase().replace(/\\s+/g, '');\nconst attrs = m => { try { return typeof m.content_attributes === 'string' ? JSON.parse(m.content_attributes) : (m.content_attributes || {}); } catch (e) { return {}; } };\n// true quando um agente já escreveu este mesmo texto no Chatwoot (mensagem que saiu do Chatwoot para o ML)\nfunction jaExisteNoChatwoot(resp, texto) {\n  const lista = Array.isArray(resp?.payload) ? resp.payload : [];\n  const alvo = norm(texto);\n  if (!alvo) return false;\n  const limite = Date.now() / 1000 - 4 * 24 * 3600;\n  return lista.some(m => (m.message_type === 1 || m.message_type === 'outgoing') && !m.private\n    && !attrs(m).origem_ml && norm(m.content || TEXTO_ANEXO) === alvo && Number(m.created_at || 0) >= limite);\n}\n\n// Mensagens enviadas pela plataforma do ML entram como NOTA PRIVADA, com data/hora.\nconst fmtData = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };\nconst prefixoPlataforma = s => '🛒 Enviado pela plataforma do ML' + (fmtData(s) ? ' em ' + fmtData(s) : '');\n\nconst seller = Number($('Config').first().json.seller_id);\nconst atual = $('Normaliza Mensagem').first().json;\nconst conversation_id = $('Prepara Envio').first().json.conversation_id;\nconst cw = $input.first().json;\nconst msgs = [\n  ...($('ML Historico Inicio').first().json.messages || []),\n  ...($('ML Historico Fim').first().json.messages || []),\n];\nconst limite = Date.now() - 3 * 864e5;\nconst vistos = new Set();\nconst out = [];\nfor (const m of msgs) {\n  if (!m?.id || vistos.has(m.id)) continue;\n  vistos.add(m.id);\n  if (Number(m.from?.user_id) !== seller) continue;         // só as nossas (as do comprador o ML notifica)\n  if (String(m.id) === String(atual.message_id)) continue;   // a desta notificação já foi tratada acima\n  const data = m.message_date?.created || m.message_date?.received || '';\n  if ((Date.parse(data) || 0) < limite) continue;\n  const texto = (typeof m.text === 'string' ? m.text : (m.text?.plain || '')).trim();\n  if (!texto) continue;\n  if (jaExisteNoChatwoot(cw, texto)) continue;               // saiu do Chatwoot: já está na conversa\n  out.push({ t: Date.parse(data) || 0, json: {\n    conversation_id,\n    content: prefixoPlataforma(data) + '\\n' + texto,\n    cmid: cmid('msg_' + m.id),\n  } });\n}\nreturn out.sort((a, b) => a.t - b.t).map(o => ({ json: o.json }));\n"
+      },
+      "name": "Faltando no Chatwoot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2368,
+        1504
+      ],
+      "id": "9f094e5f-33cd-494f-962d-fe7e6b9bc5ca"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $json.conversation_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.content, message_type: 'outgoing', private: true, client_message_id: $json.cmid, content_attributes: { origem_ml: true } }) }}",
+        "options": {}
+      },
+      "name": "CW Nota Plataforma",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2592,
+        1504
+      ],
+      "id": "83ac36b0-0b70-4927-94c2-56c2fbef3b21",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "1430489383",
+        "text": "={{ $('Notificacao').first().json.body.topic.replace(/_/g, '\\\\_') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Envia Mensagem",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3488,
+        640
+      ],
+      "webhookId": "64f1abc4-8803-4f0a-92c7-a95e19318b95",
+      "executeOnce": true,
+      "id": "d8dd2a9d-bd87-481c-b794-19c693f269eb",
+      "credentials": {
+        "telegramApi": {
+          "id": "3Mj9CK39TaYbU5UW",
+          "name": "Telegram Monbot"
+        }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -111,1311 +1586,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -1104,
-        80
-      ],
-      "id": "334bdd3e-a16f-462e-96d9-c298cc711fb9"
-    },
-    {
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "2d3c0ebe-a04e-43d3-b03f-9189e4b0915c",
-                    "leftValue": "={{ $('Notificacao').first().json.body.topic }}",
-                    "rightValue": "questions",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "questions"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "6b9a01af-28b3-48ee-af59-c088eecd95cd",
-                    "leftValue": "={{ $('Notificacao').first().json.body.topic }}",
-                    "rightValue": "messages",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "messages"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "Topico",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
         -896,
-        80
+        144
       ],
-      "id": "e4f271a2-410c-4693-83c4-94c289b012ce"
-    },
-    {
-      "parameters": {
-        "url": "=https://api.mercadolibre.com{{ $('Notificacao').first().json.body.resource }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "oAuth2Api",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "api_version",
-              "value": "4"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "ML Busca Pergunta",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        -656,
-        -224
-      ],
-      "id": "4f6ac746-4d65-4626-a8cd-a08c26de38c9",
-      "credentials": {
-        "oAuth2Api": {
-          "id": "aO6INQpjYKkRmASl",
-          "name": "Token Mercado Livre Adrofecha"
-        }
-      },
-      "onError": "continueErrorOutput"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/filter",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ payload: [{ attribute_key: 'ml_question_id', attribute_model: 'customized', custom_attribute_type: '', filter_operator: 'equal_to', values: [String($json.id)], query_operator: null }] }) }}",
-        "options": {}
-      },
-      "name": "CW Busca Conversa Pergunta",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        -416,
-        -224
-      ],
-      "alwaysOutputData": true,
-      "id": "1e616dd8-87af-437e-b272-d1e05972f919"
-    },
-    {
-      "parameters": {
-        "jsCode": "const q = $('ML Busca Pergunta').first().json;\nconst lista = $input.first().json.payload || [];\nconst conv = lista.find(c => String(c.custom_attributes?.ml_question_id) === String(q.id)) || null;\n\nlet acao = 'ignorar';\nif (!conv && q.status === 'UNANSWERED') acao = 'criar';\nelse if (conv && conv.status !== 'resolved' && q.status !== 'UNANSWERED') acao = 'fechar';\n\nreturn [{ json: { acao, pergunta: q, conversation_id: conv ? conv.id : null } }];\n"
-      },
-      "name": "Decide Pergunta",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        -176,
-        -224
-      ],
-      "id": "20bae2c6-aec6-456c-8b05-f3f197c85677"
-    },
-    {
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "f2258dc3-dc07-41e3-b1f8-3ee8e78dad32",
-                    "leftValue": "={{ $json.acao }}",
-                    "rightValue": "criar",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "criar"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "fc9af58d-7f3b-40ce-acb5-51bf80167592",
-                    "leftValue": "={{ $json.acao }}",
-                    "rightValue": "fechar",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "fechar"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "Acao Pergunta",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        80,
-        -224
-      ],
-      "id": "eef1fc57-3792-4b33-a8b7-37cddb927657"
-    },
-    {
-      "parameters": {
-        "url": "=https://api.mercadolibre.com/items/{{ $json.pergunta.item_id }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "oAuth2Api",
-        "options": {}
-      },
-      "name": "ML Busca Anuncio",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        320,
-        -352
-      ],
-      "id": "ee9d095d-446f-4dad-9bab-b5aeeff76da5",
-      "credentials": {
-        "oAuth2Api": {
-          "id": "aO6INQpjYKkRmASl",
-          "name": "Token Mercado Livre Adrofecha"
-        }
-      },
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "url": "=https://api.mercadolibre.com/users/{{ $('Decide Pergunta').first().json.pergunta.from.id }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "oAuth2Api",
-        "options": {}
-      },
-      "name": "ML Busca Comprador",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        544,
-        -352
-      ],
-      "id": "0be281eb-81ac-489d-b21c-5e15bb3063e3",
-      "credentials": {
-        "oAuth2Api": {
-          "id": "aO6INQpjYKkRmASl",
-          "name": "Token Mercado Livre Adrofecha"
-        }
-      },
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "const cfg = $('Config').first().json;\nconst p = $('Decide Pergunta').first().json.pergunta;\nconst item = $('ML Busca Anuncio').first().json || {};\nconst user = $('ML Busca Comprador').first().json || {};\n\nconst brl = v => v == null ? '-' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\nconst nota = [\n  '❓ Pergunta do Mercado Livre',\n  `📦 ${item.title || p.item_id}`,\n  `💰 ${brl(item.price)} | Estoque: ${item.available_quantity ?? '-'} | Status: ${item.status ?? '-'}`,\n  item.permalink ? `🔗 ${item.permalink}` : null,\n  '',\n  'Responda nesta conversa: a resposta vai para o ML e a conversa é resolvida automaticamente.',\n  'Atenção: o ML aceita apenas UMA resposta por pergunta (sem telefone, e-mail ou links externos).',\n].filter(x => x !== null).join('\\n');\n\nreturn [{ json: {\n  tipo: 'pergunta',\n  buyer_id: String(p.from.id),\n  nome: user.nickname || `Comprador ML ${p.from.id}`,\n  inbox_id: Number(cfg.inbox_perguntas),\n  nota,\n} }];\n"
-      },
-      "name": "Contato Pergunta",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        752,
-        -352
-      ],
-      "id": "e139b64e-3f28-49f7-bd27-37179021d1d6"
-    },
-    {
-      "parameters": {
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Pergunta').first().json.conversation_id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "CW Lista Msgs Pergunta",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        320,
-        -112
-      ],
-      "alwaysOutputData": true,
-      "id": "2df5974b-96ea-45ee-8874-7b0acf699035",
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "// client_message_id torna a criação idempotente: reenvio do ML não duplica.\nconst cmid = s => ('ml_' + String(s)).replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 128);\nconst TEXTO_ANEXO = 'Segue anexo.'; // texto usado quando o agente envia só anexo\nconst norm = s => String(s || '').toLowerCase().replace(/\\s+/g, '');\nconst attrs = m => { try { return typeof m.content_attributes === 'string' ? JSON.parse(m.content_attributes) : (m.content_attributes || {}); } catch (e) { return {}; } };\n// true quando um agente já escreveu este mesmo texto no Chatwoot (mensagem que saiu do Chatwoot para o ML)\nfunction jaExisteNoChatwoot(resp, texto) {\n  const lista = Array.isArray(resp?.payload) ? resp.payload : [];\n  const alvo = norm(texto);\n  if (!alvo) return false;\n  const limite = Date.now() / 1000 - 24 * 3600;\n  return lista.some(m => (m.message_type === 1 || m.message_type === 'outgoing') && !m.private\n    && !attrs(m).origem_ml && norm(m.content || TEXTO_ANEXO) === alvo && Number(m.created_at || 0) >= limite);\n}\n\nconst q = $('Decide Pergunta').first().json.pergunta;\nlet out;\nif (q.status === 'ANSWERED') {\n  const resposta = q.answer?.text || '';\n  // Se a resposta saiu do Chatwoot, ela já está na conversa: só resolve.\n  out = jaExisteNoChatwoot($input.first().json, resposta)\n    ? { postar: false }\n    : { postar: true, content: '🛒 Respondido pelo painel do ML\\n' + resposta, private: false, client_message_id: cmid('q_answer_' + q.id) };\n} else {\n  out = { postar: true, content: `🗑️ Pergunta ficou com status ${q.status} no Mercado Livre.`, private: true,\n          client_message_id: cmid('q_status_' + q.id + '_' + q.status) };\n}\nreturn [{ json: out }];\n"
-      },
-      "name": "Monta Fechamento",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        544,
-        -112
-      ],
-      "id": "b00187d8-a26b-4636-bd06-227419a8f08e"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "f1db1b45-2b0e-4f3c-9519-364f8e171b6b",
-              "leftValue": "={{ $json.postar }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "name": "Postar?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        752,
-        -112
-      ],
-      "id": "fab2cfb1-93c2-4797-943e-43e802bad182"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Pergunta').first().json.conversation_id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ content: $json.content, message_type: 'outgoing', private: $json.private, client_message_id: $json.client_message_id, content_attributes: { origem_ml: true } }) }}",
-        "options": {}
-      },
-      "name": "CW Msg Fechamento",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        976,
-        -160
-      ],
-      "id": "5c40de4b-2754-4a46-908b-5d9743b520ed",
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Pergunta').first().json.conversation_id }}/toggle_status",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ status: 'resolved' }) }}",
-        "options": {}
-      },
-      "name": "CW Resolver Pergunta",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1200,
-        -112
-      ],
-      "id": "11340ae1-5e29-491e-bdfb-3753162c4826"
-    },
-    {
-      "parameters": {
-        "url": "=https://api.mercadolibre.com/messages/{{ String($('Notificacao').first().json.body.resource).replace(/^\\/?messages\\//, '') }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "oAuth2Api",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "tag",
-              "value": "post_sale"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "ML Busca Mensagem",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        -656,
-        368
-      ],
-      "id": "4ab62996-b027-4725-acff-54e2ef3a9e07",
-      "credentials": {
-        "oAuth2Api": {
-          "id": "aO6INQpjYKkRmASl",
-          "name": "Token Mercado Livre Adrofecha"
-        }
-      },
-      "onError": "continueErrorOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "const r = $input.first().json;\nconst m = Array.isArray(r.messages) ? r.messages[0] : r;\nconst seller = Number($('Config').first().json.seller_id);\nconst recursos = m.message_resources || [];\nconst pack = recursos.find(x => x.name === 'packs') || recursos.find(x => x.name === 'orders') || recursos[0] || {};\nconst de = Number(m.from?.user_id);\nconst para = Number(m.to?.user_id);\nconst texto = typeof m.text === 'string' ? m.text : (m.text?.plain || '');\nconst anexos = (m.message_attachments || [])\n  .map(a => ({ id: a.filename, nome: a.original_filename || a.filename, mime: a.type || '' }))\n  .filter(a => a.id);\n\nreturn [{ json: {\n  message_id: m.id,\n  pack_id: pack.id ? String(pack.id) : '',\n  buyer_id: de === seller ? para : de,\n  do_vendedor: de === seller,\n  cmid: ('ml_msg_' + String(m.id)).replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 120),\n  texto: texto.trim(),\n  anexos,\n} }];\n"
-      },
-      "name": "Normaliza Mensagem",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        -416,
-        368
-      ],
-      "id": "e43c8728-5b3d-4c50-9ba1-14d1528b1fab"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "fa04adc8-33f1-45b4-844e-6ceb9a419d91",
-              "leftValue": "={{ !!$json.pack_id }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "name": "Tem Pack?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        -176,
-        368
-      ],
-      "id": "6f1aaa0f-251e-4288-9752-679b190bdc87"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/filter",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ payload: [{ attribute_key: 'ml_pack_id', attribute_model: 'customized', custom_attribute_type: '', filter_operator: 'equal_to', values: [String($json.pack_id)], query_operator: null }] }) }}",
-        "options": {}
-      },
-      "name": "CW Busca Conversa Pack",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        80,
-        368
-      ],
-      "alwaysOutputData": true,
-      "id": "8142b4e3-0b69-4c97-92d3-e3e6b16bcd3a"
-    },
-    {
-      "parameters": {
-        "jsCode": "const m = $('Normaliza Mensagem').first().json;\nconst lista = $input.first().json.payload || [];\nconst conv = lista.find(c => String(c.custom_attributes?.ml_pack_id) === String(m.pack_id)) || null;\nlet acao = 'criar';\nif (conv) acao = m.do_vendedor ? 'espelhar' : 'adicionar';\nreturn [{ json: { acao, conversation_id: conv ? conv.id : null } }];\n"
-      },
-      "name": "Decide Mensagem",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        320,
-        368
-      ],
-      "id": "e139c51b-9549-4bf4-b3cb-fd76260bc466"
-    },
-    {
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "70425d64-d0a6-46e0-9512-061a80206090",
-                    "leftValue": "={{ $json.acao }}",
-                    "rightValue": "adicionar",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "adicionar"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "298e1c9c-9c72-45e4-9f88-765e74d9e34e",
-                    "leftValue": "={{ $json.acao }}",
-                    "rightValue": "criar",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "criar"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "79622704-3ef4-4a10-8fff-0f8d4199b0ac",
-                    "leftValue": "={{ $json.acao }}",
-                    "rightValue": "espelhar",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "espelhar"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "Acao Mensagem",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        544,
-        368
-      ],
-      "id": "6da91337-9427-4427-94d1-a9587d6e4cf7"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Mensagem').first().json.conversation_id }}/toggle_status",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ status: 'open' }) }}",
-        "options": {}
-      },
-      "name": "CW Reabrir Conversa",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        784,
-        272
-      ],
-      "id": "4ce3e77a-814a-4fc8-a845-b97cfec47410"
-    },
-    {
-      "parameters": {
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('Decide Mensagem').first().json.conversation_id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "CW Lista Msgs Pack",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        784,
-        688
-      ],
-      "alwaysOutputData": true,
-      "id": "b9d7f242-f04c-4586-9c02-d3a0f96ec6d5",
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "// client_message_id torna a criação idempotente: reenvio do ML não duplica.\nconst cmid = s => ('ml_' + String(s)).replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 128);\nconst TEXTO_ANEXO = 'Segue anexo.'; // texto usado quando o agente envia só anexo\nconst norm = s => String(s || '').toLowerCase().replace(/\\s+/g, '');\nconst attrs = m => { try { return typeof m.content_attributes === 'string' ? JSON.parse(m.content_attributes) : (m.content_attributes || {}); } catch (e) { return {}; } };\n// true quando um agente já escreveu este mesmo texto no Chatwoot (mensagem que saiu do Chatwoot para o ML)\nfunction jaExisteNoChatwoot(resp, texto) {\n  const lista = Array.isArray(resp?.payload) ? resp.payload : [];\n  const alvo = norm(texto);\n  if (!alvo) return false;\n  const limite = Date.now() / 1000 - 24 * 3600;\n  return lista.some(m => (m.message_type === 1 || m.message_type === 'outgoing') && !m.private\n    && !attrs(m).origem_ml && norm(m.content || TEXTO_ANEXO) === alvo && Number(m.created_at || 0) >= limite);\n}\n\nconst m = $('Normaliza Mensagem').first().json;\n// Mensagem enviada pelo Chatwoot volta como notificação do ML: já está na conversa (com os anexos), ignora.\nif (jaExisteNoChatwoot($input.first().json, m.texto)) return [];\nreturn [{ json: { ok: true } }];\n"
-      },
-      "name": "E Eco do Chatwoot?",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        992,
-        688
-      ],
-      "id": "682782f0-a3bd-44ef-92ac-df29569d238e"
-    },
-    {
-      "parameters": {
-        "url": "=https://api.mercadolibre.com/orders/{{ $('Normaliza Mensagem').first().json.pack_id }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "oAuth2Api",
-        "options": {}
-      },
-      "name": "ML Busca Pedido",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        784,
-        496
-      ],
-      "id": "31dfde10-c56e-4660-b211-7baf4ea569cb",
-      "credentials": {
-        "oAuth2Api": {
-          "id": "aO6INQpjYKkRmASl",
-          "name": "Token Mercado Livre Adrofecha"
-        }
-      },
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "const cfg = $('Config').first().json;\nconst m = $('Normaliza Mensagem').first().json;\nconst o = $('ML Busca Pedido').first().json || {};\n\nconst brl = v => v == null ? '-' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\nconst itens = (o.order_items || []).map(i => `• ${i.quantity}x ${i.item?.title}`).join('\\n');\nconst nota = [\n  '💬 Mensagem pós-venda do Mercado Livre',\n  `🧾 Pack/Pedido: ${m.pack_id}`,\n  o.id ? `Status: ${o.status} | Total: ${brl(o.total_amount)}` : null,\n  itens || null,\n  o.shipping?.id ? `🚚 Envio: ${o.shipping.id}` : null,\n  '',\n  'Mensagens para o ML têm limite de 350 caracteres. Anexos aceitos: JPG, PNG, PDF e TXT. A conversa fica aberta.',\n].filter(x => x !== null).join('\\n');\n\nreturn [{ json: {\n  tipo: 'mensagem',\n  buyer_id: String(m.buyer_id),\n  nome: o.buyer?.nickname || `Comprador ML ${m.buyer_id}`,\n  inbox_id: Number(cfg.inbox_mensagens),\n  nota,\n} }];\n"
-      },
-      "name": "Contato Mensagem",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        992,
-        496
-      ],
-      "id": "6a7af75e-70c1-4468-8be8-8ca0824155b6"
-    },
-    {
-      "parameters": {
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/contacts/search",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "q",
-              "value": "=ml_{{ $json.buyer_id }}"
-            }
-          ]
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "CW Busca Contato",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1280,
-        80
-      ],
-      "alwaysOutputData": true,
-      "id": "3f809d4f-9481-41f3-a38b-07f85fea7e82"
-    },
-    {
-      "parameters": {
-        "jsCode": "let d;\nfor (const n of ['Contato Pergunta', 'Contato Mensagem']) {\n  try { d = $(n).first().json; if (d) break; } catch (e) {}\n}\nconst ident = `ml_${d.buyer_id}`;\nconst lista = $input.first().json.payload || [];\nconst c = lista.find(x => x.identifier === ident);\nreturn [{ json: { ...d, identifier: ident, contact_id: c ? c.id : null } }];\n"
-      },
-      "name": "Contato Existe",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1504,
-        80
-      ],
-      "id": "7989cbb7-8316-4548-90be-035844ba4d79"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "675397e7-c39d-4340-b35d-4ff96b151f50",
-              "leftValue": "={{ !!$json.contact_id }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "name": "Tem Contato?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1712,
-        80
-      ],
-      "id": "8e22646b-584e-4655-88cc-7cb092b617fe"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/contacts",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ name: $json.nome, identifier: $json.identifier, inbox_id: $json.inbox_id }) }}",
-        "options": {}
-      },
-      "name": "CW Criar Contato",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1936,
-        192
-      ],
-      "id": "ec05cf7c-fa2c-4dde-a2d9-f3f7f09c9c6a"
-    },
-    {
-      "parameters": {
-        "jsCode": "const d = $('Contato Existe').first().json;\nconst j = $input.first().json;\nconst contact_id = d.contact_id ?? j.payload?.contact?.id ?? j.payload?.id ?? j.id;\nreturn [{ json: { ...d, contact_id } }];\n"
-      },
-      "name": "Contato OK",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2160,
-        80
-      ],
-      "id": "2bd3a6ef-a176-43a9-9407-f997665d059e"
-    },
-    {
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "ee76046e-4d81-4e27-8f3b-6d628fd7dd8a",
-                    "leftValue": "={{ $json.tipo }}",
-                    "rightValue": "pergunta",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "pergunta"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "3d43ad8d-8522-4d31-9849-234cc87d9a41",
-                    "leftValue": "={{ $json.tipo }}",
-                    "rightValue": "mensagem",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "mensagem"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "Tipo",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        2384,
-        80
-      ],
-      "id": "b637c924-7842-4072-b700-7a2e501597c4"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ inbox_id: $json.inbox_id, contact_id: $json.contact_id, status: 'open', custom_attributes: { ml_question_id: String($('Decide Pergunta').first().json.pergunta.id), ml_item_id: String($('Decide Pergunta').first().json.pergunta.item_id), ml_buyer_id: $json.buyer_id } }) }}",
-        "options": {}
-      },
-      "name": "CW Criar Conversa Pergunta",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2624,
-        -80
-      ],
-      "id": "4e5f716f-002b-40d0-ab0e-2117241f0a7f"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('CW Criar Conversa Pergunta').first().json.id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ content: $('Decide Pergunta').first().json.pergunta.text, message_type: 'incoming', client_message_id: 'ml_q_' + $('Decide Pergunta').first().json.pergunta.id, content_attributes: { origem_ml: true } }) }}",
-        "options": {}
-      },
-      "name": "CW Msg Pergunta",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2832,
-        -80
-      ],
-      "id": "fb5856d8-0b9e-4a8d-a6d1-f58c5179e098",
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('CW Criar Conversa Pergunta').first().json.id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ content: $('Contato OK').first().json.nota, message_type: 'outgoing', private: true }) }}",
-        "options": {}
-      },
-      "name": "CW Nota Anuncio",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        3056,
-        -80
-      ],
-      "id": "5049f74c-eed8-42e1-a5f9-46e617c30e9c"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ inbox_id: $json.inbox_id, contact_id: $json.contact_id, status: 'open', custom_attributes: { ml_pack_id: String($('Normaliza Mensagem').first().json.pack_id), ml_buyer_id: $json.buyer_id } }) }}",
-        "options": {}
-      },
-      "name": "CW Criar Conversa Mensagem",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2624,
-        240
-      ],
-      "id": "aa23782f-f044-4d09-8e3e-eb8f7605dc08"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $('CW Criar Conversa Mensagem').first().json.id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ content: $('Contato OK').first().json.nota, message_type: 'outgoing', private: true }) }}",
-        "options": {}
-      },
-      "name": "CW Nota Pedido",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2832,
-        240
-      ],
-      "id": "27f2cd92-b4a5-4447-beac-e349d47cd754"
-    },
-    {
-      "parameters": {
-        "content": "### Mensagem do ML → Chatwoot\nTexto vira 1 mensagem; cada anexo vira 1 mensagem com o arquivo.\n`client_message_id` impede duplicar se o ML reenviar a notificação.",
-        "width": 640,
-        "color": 7
-      },
-      "name": "Nota 32a94e",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        1264,
-        832
-      ],
-      "id": "9be31f05-482d-43db-a7ce-c0567745e0c8"
-    },
-    {
-      "parameters": {
-        "jsCode": "const m = $('Normaliza Mensagem').first().json;\nlet conversation_id = $('Decide Mensagem').first().json.conversation_id;\nif (!conversation_id) conversation_id = $('CW Criar Conversa Mensagem').first().json.id;\nconst vend = m.do_vendedor;\nreturn [{ json: {\n  conversation_id,\n  message_type: vend ? 'outgoing' : 'incoming',\n  prefixo: vend ? '🛒 Enviado pelo painel do ML' : '',\n  texto: m.texto,\n  cmid: m.cmid,\n  anexos: m.anexos || [],\n} }];\n"
-      },
-      "name": "Prepara Envio",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1280,
-        1040
-      ],
-      "id": "aa26fc25-1cc1-41be-b52f-f0e45663cfbd"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "34beb3ce-2336-4770-b720-02b06203f8cd",
-              "leftValue": "={{ !!$json.texto }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "name": "Tem Texto?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1504,
-        1040
-      ],
-      "id": "a8c9980f-8912-492e-9355-c24f3cbf6302"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $json.conversation_id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ content: ($json.prefixo ? $json.prefixo + '\\n' : '') + $json.texto, message_type: $json.message_type, private: false, client_message_id: $json.cmid, content_attributes: { origem_ml: true } }) }}",
-        "options": {}
-      },
-      "name": "CW Msg Texto",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1712,
-        960
-      ],
-      "id": "d00805db-bd2e-43cd-a7ef-0a1f420f025e",
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "const p = $('Prepara Envio').first().json;\nreturn (p.anexos || []).map((a, i) => ({ json: {\n  ...a,\n  conversation_id: p.conversation_id,\n  message_type: p.message_type,\n  content: p.prefixo ? '🛒 Anexo enviado pelo painel do ML' : '',\n  cmid: `${p.cmid}_a${i}`,\n} }));\n"
-      },
-      "name": "Lista Anexos ML",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1936,
-        1040
-      ],
-      "id": "25c00f7e-05bd-43bd-a2ad-c1af31a5340e"
-    },
-    {
-      "parameters": {
-        "url": "=https://api.mercadolibre.com/messages/attachments/{{ encodeURIComponent($json.id) }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "oAuth2Api",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "tag",
-              "value": "post_sale"
-            },
-            {
-              "name": "site_id",
-              "value": "MLB"
-            }
-          ]
-        },
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "file"
-            }
-          }
-        }
-      },
-      "name": "ML Baixa Anexo",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2160,
-        1040
-      ],
-      "id": "1efc1ea2-d966-4a9c-9a9a-67e78183329d",
-      "credentials": {
-        "oAuth2Api": {
-          "id": "aO6INQpjYKkRmASl",
-          "name": "Token Mercado Livre Adrofecha"
-        }
-      },
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "const lista = $('Lista Anexos ML').all();\nreturn $input.all().map((it, i) => {\n  const a = lista[i]?.json || {};\n  const bin = it.binary?.data;\n  const out = { json: { ...a, baixou: !!bin } };\n  if (bin) {\n    bin.fileName = a.nome || bin.fileName;\n    if (a.mime) bin.mimeType = a.mime;\n    out.binary = { data: bin };\n  }\n  return out;\n});\n"
-      },
-      "name": "Ajusta Anexo ML",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2384,
-        1040
-      ],
-      "id": "5789226e-c22a-4897-bb56-4cb8ec84d3f2"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "b1b68609-b209-4718-877a-cd41a6053946",
-              "leftValue": "={{ $json.baixou }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "name": "Baixou?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        2592,
-        1040
-      ],
-      "id": "0ddc0fc4-9e84-4841-b687-c0aacce3014f"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $json.conversation_id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "contentType": "multipart-form-data",
-        "bodyParameters": {
-          "parameters": [
-            {
-              "name": "content",
-              "value": "={{ $json.content }}"
-            },
-            {
-              "name": "message_type",
-              "value": "={{ $json.message_type }}"
-            },
-            {
-              "name": "private",
-              "value": "false"
-            },
-            {
-              "name": "client_message_id",
-              "value": "={{ $json.cmid }}"
-            },
-            {
-              "name": "content_attributes[origem_ml]",
-              "value": "true"
-            },
-            {
-              "parameterType": "formBinaryData",
-              "name": "attachments[]",
-              "inputDataFieldName": "data"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "name": "CW Msg Anexo",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2832,
-        960
-      ],
-      "id": "11427233-26c7-4bd9-8389-ece5d7e5eb30",
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $json.conversation_id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "api_access_token",
-              "value": "={{ $('Config').first().json.chatwoot_token }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ content: '📎 Anexo \"' + $json.nome + '\" não pôde ser baixado do ML. Veja no painel.', message_type: $json.message_type, private: false, client_message_id: $json.cmid, content_attributes: { origem_ml: true } }) }}",
-        "options": {}
-      },
-      "name": "CW Msg Anexo Falhou",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2832,
-        1136
-      ],
-      "id": "84d950cc-c560-4965-9a78-af185a93daf9",
-      "onError": "continueRegularOutput"
+      "id": "cddd8552-d387-4ae2-80e0-fb66029fbdce"
     }
   ],
   "connections": {
@@ -1424,17 +1598,6 @@
         [
           {
             "node": "Config",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Config": {
-      "main": [
-        [
-          {
-            "node": "Topico",
             "type": "main",
             "index": 0
           }
@@ -1860,6 +2023,11 @@
             "node": "Tem Texto?",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "ML Historico Inicio",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -1944,6 +2112,50 @@
         ]
       ]
     },
+    "ML Historico Inicio": {
+      "main": [
+        [
+          {
+            "node": "ML Historico Fim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ML Historico Fim": {
+      "main": [
+        [
+          {
+            "node": "CW Msgs Conversa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CW Msgs Conversa": {
+      "main": [
+        [
+          {
+            "node": "Faltando no Chatwoot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Faltando no Chatwoot": {
+      "main": [
+        [
+          {
+            "node": "CW Nota Plataforma",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "CW Nota Anuncio": {
       "main": [
         [
@@ -1976,6 +2188,17 @@
           }
         ]
       ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Topico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -1992,9 +2215,9 @@
     "templateCredsSetupCompleted": true
   },
   "pinData": {},
-  "versionId": "c1292a5c-6fdb-497e-b5f1-e4dec7a84a4f",
-  "activeVersionId": "c1292a5c-6fdb-497e-b5f1-e4dec7a84a4f",
-  "versionCounter": 178,
+  "versionId": "9c721310-f81e-4773-896f-47186e54aafc",
+  "activeVersionId": "9c721310-f81e-4773-896f-47186e54aafc",
+  "versionCounter": 195,
   "triggerCount": 1,
   "tags": [],
   "shared": [
