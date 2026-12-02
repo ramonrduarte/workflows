@@ -1,0 +1,202 @@
+{
+  "updatedAt": "2026-12-02T11:26:50.882Z",
+  "createdAt": "2026-12-02T11:26:50.882Z",
+  "id": "f8ESaXYTBkr65Geu",
+  "name": "ROBÔ – status do pedido (Imperador)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "robo-status-pedido-imperador",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1b015b3d-10d1-4bc2-a8b9-b1b16da5062c",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "e56e05be-a493-42b2-8e1b-0dd0dbc501d3"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6ae1252e-4e0d-40bf-9070-46062c3f9098",
+              "name": "LOJA_API",
+              "type": "string",
+              "value": "https://www.imperadordoslustres.com.br/web_api"
+            },
+            {
+              "id": "c626712c-2090-4f38-99c8-239d00f8cc16",
+              "name": "ROBO_CHAVE",
+              "type": "string",
+              "value": "5815f7f9d93115d5fe4442bdf01860eccac6adcf995106f2"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "447b64ad-4bac-427b-9bdf-f3f76a2eb922",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "LqTstnWZGbYy8pHB",
+          "cachedResultName": "[func] TOKEN IMPERADOR"
+        },
+        "options": {}
+      },
+      "id": "ca3da466-4383-4982-872b-f3612600f644",
+      "name": "Token Tray",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n — nó Code \"Consulta status\" (Run Once for All Items) do fluxo \"ROBÔ – status do pedido (Tray)\" do kit.\n// Chave e endereço da loja vêm do nó \"Configuração\" (ROBO_CHAVE, LOJA_API).\n// Entrada: item do nó \"Token Tray\" (campo `token`); dados do pedido vêm do nó \"Webhook\".\n// Chamado pela ferramenta do robô do ConversaLabs. Só leitura na Tray.\n//\n// Corpo esperado (JSON): { telefone, pedido?, documento? }\n//   - telefone: SEMPRE o do WhatsApp da conversa (preenchido pelo ConversaLabs, não pelo robô).\n//   - pedido: número do pedido, se o cliente informou.\n//   - documento: CPF/CNPJ, se o cliente informou.\n// Regra de segurança: só devolve pedido cujo cadastro na Tray tenha o mesmo telefone\n// (8 últimos dígitos) ou, quando o cliente informa o número do pedido, o mesmo CPF/CNPJ.\n// Resposta: só número, data, status e forma de envio. Nunca nome, endereço, CPF ou valores.\n\nconst cfg = $('Configuração').first().json;\nconst CHAVE = String(cfg.ROBO_CHAVE || '');\nconst API = String(cfg.LOJA_API || '').replace(/\\/+$/, '');\nif (!CHAVE || CHAVE.startsWith('COLE_') || !/^https:\\/\\//.test(API)) {\n  return [{ json: { ok: false, erro: 'configuracao_incompleta', _status: 500 } }];\n}\nconst MAX_PEDIDOS = 5;\n\nconst wh = $('Webhook').first().json;\nconst headers = wh.headers || {};\nconst body = wh.body || {};\nif ((headers['x-robo-chave'] || '') !== CHAVE) {\n  return [{ json: { ok: false, erro: 'nao_autorizado', _status: 401 } }];\n}\n\nconst token = $input.first().json.token;\nif (!token) return [{ json: { ok: false, erro: 'sem_token_tray', _status: 502 } }];\n\nconst digitos = (v) => String(v || '').replace(/\\D/g, '');\nconst fim8 = (v) => digitos(v).slice(-8);\nconst telConversa = fim8(body.telefone);\nconst docInformado = digitos(body.documento);\nconst pedidoInformado = digitos(body.pedido);\n\nconst tray = async (caminho, qs = {}) => this.helpers.httpRequest({\n  method: 'GET', url: `${API}${caminho}`, qs: { access_token: token, ...qs }, json: true,\n});\n\nconst resumo = (o) => ({\n  pedido: o.id,\n  data: o.date,\n  status: o.status,\n  envio: o.shipment || null,\n  ponto_venda: o.point_sale || null,\n});\nconst telefonesCliente = (c) => [c?.cellphone, c?.phone].map(fim8).filter((t) => t.length === 8);\nconst docsCliente = (c) => [c?.cpf, c?.cnpj].map(digitos).filter(Boolean);\n\n// 1) Cliente informou o número do pedido: confere telefone ou documento do cadastro.\nif (pedidoInformado) {\n  let o;\n  try {\n    const r = await tray(`/orders/${pedidoInformado}/complete`);\n    o = r.Order || r;\n  } catch (e) {\n    return [{ json: { ok: true, encontrado: false, motivo: 'pedido_nao_encontrado' } }];\n  }\n  const c = o.Customer || {};\n  const confereTel = telConversa.length === 8 && telefonesCliente(c).includes(telConversa);\n  const confereDoc = docInformado.length >= 11 && docsCliente(c).includes(docInformado);\n  if (!confereTel && !confereDoc) {\n    return [{ json: { ok: true, encontrado: false, motivo: 'dados_nao_conferem',\n      orientacao: 'Peça o CPF ou CNPJ do titular da compra para confirmar.' } }];\n  }\n  return [{ json: { ok: true, encontrado: true, pedidos: [resumo(o)] } }];\n}\n\n// 2) Sem número do pedido: a API da Tray não filtra clientes por telefone, então a busca\n//    é pelo CPF/CNPJ informado pelo cliente (conferido de novo no cadastro devolvido).\nif (docInformado.length !== 11 && docInformado.length !== 14) {\n  return [{ json: { ok: true, encontrado: false, motivo: 'precisa_pedido_ou_documento',\n    orientacao: 'Peça o número do pedido. Se o cliente não tiver, peça o CPF ou CNPJ do titular da compra.' } }];\n}\nconst campoDoc = docInformado.length === 11 ? 'cpf' : 'cnpj';\nconst clientes = new Map();\nconst r0 = await tray('/customers', { [campoDoc]: docInformado, limit: 50 });\nfor (const x of r0.Customers || []) {\n  const c = x.Customer || x;\n  if (docsCliente(c).includes(docInformado)) clientes.set(String(c.id), c);\n}\nif (!clientes.size) {\n  return [{ json: { ok: true, encontrado: false, motivo: 'cliente_nao_encontrado_pelo_documento',\n    orientacao: 'Confira o CPF/CNPJ com o cliente ou peça o número do pedido.' } }];\n}\n\nlet pedidos = [];\nfor (const id of clientes.keys()) {\n  const r = await tray('/orders', { customer_id: id, sort: 'id_desc', limit: MAX_PEDIDOS });\n  pedidos.push(...(r.Orders || []).map((x) => resumo(x.Order || x)));\n}\npedidos = pedidos.sort((a, b) => Number(b.pedido) - Number(a.pedido)).slice(0, MAX_PEDIDOS);\nreturn [{ json: { ok: true, encontrado: pedidos.length > 0, pedidos } }];\n"
+      },
+      "id": "c19d1bf5-bc08-49d8-8dc8-289c45813e69",
+      "name": "Consulta status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify(Object.fromEntries(Object.entries($json).filter(([k]) => k !== \"_status\"))) }}",
+        "options": {
+          "responseCode": "={{ $json._status || 200 }}"
+        }
+      },
+      "id": "780acbbf-3f0e-427d-8d0c-a257402f91bc",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Status do pedido para o robô\n1. **Configuração**: `LOJA_API` (https://<domínio>/web_api) e `ROBO_CHAVE` (a mesma do segredo ROBO_CHAVE do robô).\n2. **Token Tray**: selecione o fluxo de token DESTA loja (devolve `token`).\n3. **Webhook**: caminho `robo-status-pedido-<loja>`, um por cliente.\nO robô chama com header `x-robo-chave` e corpo `{telefone, pedido, documento}`. Só leitura na Tray.",
+        "height": 260,
+        "width": 520
+      },
+      "id": "732b93b7-d8d7-4721-8281-20aed56e074b",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -320
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Token Tray",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Tray": {
+      "main": [
+        [
+          {
+            "node": "Consulta status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consulta status": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "fb758e00-8ec7-45d2-b5c2-d5ea9448d2e2",
+  "activeVersionId": "fb758e00-8ec7-45d2-b5c2-d5ea9448d2e2",
+  "versionCounter": 3,
+  "triggerCount": 1,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-02T11:26:50.882Z",
+      "createdAt": "2026-12-02T11:26:50.882Z",
+      "role": "workflow:owner",
+      "workflowId": "f8ESaXYTBkr65Geu",
+      "projectId": "C5aD6UPns470KPiT",
+      "project": {
+        "updatedAt": "2026-02-18T10:56:45.246Z",
+        "createdAt": "2026-02-12T20:28:11.259Z",
+        "id": "C5aD6UPns470KPiT",
+        "name": "Ramon Duarte <ramon26player@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "creatorId": "03aed1aa-1435-40b4-9d79-a70ab09e1ab8"
+      }
+    }
+  ]
+}
