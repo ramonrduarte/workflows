@@ -1,0 +1,341 @@
+{
+  "updatedAt": "2026-12-02T11:22:58.743Z",
+  "createdAt": "2026-12-02T11:22:58.743Z",
+  "id": "HyXwqqbq8jp7j78p",
+  "name": "Tray → ConversaLabs: catálogo (Imperador)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * *"
+            },
+            {
+              "field": "cronExpression",
+              "expression": "0 8-20/4 * * *"
+            }
+          ]
+        }
+      },
+      "id": "99f961a9-05f0-4649-bae2-f91ce781f5ed",
+      "name": "Agenda (completo 03h, rápido 8h/12h/16h/20h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "0df2b1ad-04c9-4038-ba34-807908e199cd",
+      "name": "Teste manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8b47be99-f24b-4636-913c-5aee629200f8",
+              "name": "CL_URL",
+              "value": "https://chatwoot.losangosolucoes.com.br",
+              "type": "string"
+            },
+            {
+              "id": "3ad2a033-daaa-4fbc-a81a-876e21a34c78",
+              "name": "CL_ACCOUNT_ID",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "c1828367-9940-4b13-8ad4-acedbf8d2491",
+              "name": "CL_SOURCE_ID",
+              "value": 6,
+              "type": "number"
+            },
+            {
+              "id": "e41167e3-d4e9-4205-a200-fcf8a659bf3c",
+              "name": "CL_SOURCE_SECRET",
+              "value": "wxebsv5yQhyvGiucpGsXVoGK",
+              "type": "string"
+            },
+            {
+              "id": "062c6c5a-0309-4f01-83c6-5fba960bbfae",
+              "name": "LOJA_DOMINIO",
+              "value": "www.imperadordoslustres.com.br",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "57f12152-46a6-4047-858e-f1831f9f03eb",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "LqTstnWZGbYy8pHB",
+          "cachedResultName": "[func] TOKEN IMPERADOR",
+          "cachedResultUrl": "/workflow/LqTstnWZGbYy8pHB"
+        },
+        "options": {}
+      },
+      "id": "bd66028c-871f-46fd-9927-77751d70d3b8",
+      "name": "Buscar token da Tray",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n — nó Code \"Montar lotes Tray\" (modo: Run Once for All Items)\n// Entrada: o item devolvido pelo workflow de token da Tray (campo `token`).\n// Configuração: o domínio da loja vem do nó \"Configuração\".\n//               Este código não precisa ser alterado para usar em outro cliente.\n// Saída: 1 item por lote de produtos, já no formato do endpoint\n//        /api/v1/accounts/{conta}/catalog/sync/inbound do ConversaLabs.\n//\n// Dois modos:\n//   - COMPLETO: busca todos os produtos e variações. Roda de madrugada e no \"Teste manual\".\n//   - RÁPIDO: busca só o que a Tray marcou como modificado desde ontem (filtro `modified`).\n//     Leva poucos segundos e reenvia poucos produtos.\n//\n// O token da Tray só é usado aqui dentro e nunca é enviado ao ConversaLabs.\n\nconst cfg = $('Configuração').first().json;\nconst obrigatorio = (chave) => {\n  const v = cfg[chave];\n  if (v === undefined || v === null || String(v).trim() === '') {\n    throw new Error(`Preencha \"${chave}\" no nó Configuração`);\n  }\n  return v;\n};\n\n// Domínio da loja, aceito com ou sem https:// e barra final (ex.: www.adrofecha.com.br).\nconst DOMINIO = String(obrigatorio('LOJA_DOMINIO')).trim().replace(/^https?:\\/\\//i, '').replace(/\\/.*$/, '').toLowerCase();\nconst API = `https://${DOMINIO}/web_api`;\n// Identifica os produtos desta loja no catálogo: tray_ + nome do domínio (www.adrofecha.com.br → tray_adrofecha).\n// Usa o nome principal: ignora o final (.com.br, .com, ...) e os subdomínios (www, loja, ...).\nconst FINAIS = new Set(['com', 'br', 'net', 'org', 'ind', 'art', 'eco', 'shop', 'store', 'loja', 'app']);\nconst partes = DOMINIO.split('.');\nwhile (partes.length > 1 && FINAIS.has(partes[partes.length - 1])) partes.pop();\nconst SOURCE = `tray_${partes[partes.length - 1].replace(/[^a-z0-9]+/g, '_')}`;\n\nconst MOEDA = 'BRL';\nconst LOTE = 50;                          // produtos por envio\nconst PAUSA_MS = 400;                     // pausa entre chamadas à Tray (limite de requisições)\nconst HORA_COMPLETA_ATE = 5;              // rodadas antes das 05h (horário de Brasília) são completas\n\nconst token = $input.first().json.token;\nif (!token) throw new Error('O workflow de token não devolveu o campo \"token\"');\n\n// ---- modo da rodada ----------------------------------------------------------\nconst agoraSP = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));\nlet manual = false;\ntry { manual = $('Teste manual').isExecuted; } catch (e) { manual = false; }\ntry { manual = manual || $('Teste (webhook)').isExecuted; } catch (e) { /* nó de teste removido */ }\nconst completo = manual || agoraSP.getHours() < HORA_COMPLETA_ATE;\nconst ontem = new Date(agoraSP.getTime() - 24 * 3600 * 1000);\nconst desde = `${ontem.getFullYear()}-${String(ontem.getMonth() + 1).padStart(2, '0')}-${String(ontem.getDate()).padStart(2, '0')}`;\n\nconst dormir = (ms) => new Promise((r) => setTimeout(r, ms));\n\nconst tray = async (caminho, qs = {}) => {\n  const resp = await this.helpers.httpRequest({\n    method: 'GET', url: `${API}${caminho}`, qs: { access_token: token, ...qs }, json: true,\n  });\n  await dormir(PAUSA_MS);\n  return resp;\n};\n\n// Busca todas as páginas de um endpoint da Tray (máximo de 50 por página).\nconst buscarTudo = async (caminho, raiz, chave, filtros = {}) => {\n  const itens = [];\n  for (let page = 1; ; page++) {\n    const resp = await tray(caminho, { ...filtros, limit: 50, page });\n    const lista = (resp[raiz] || []).map((x) => x[chave] || x);\n    itens.push(...lista);\n    const p = resp.paging || {};\n    if (!lista.length || page * (p.limit || 50) >= (p.total || 0)) break;\n  }\n  return itens;\n};\n\nconst num = (v) => (v === null || v === undefined || v === '' ? undefined : Number(v));\n\n// Preço: se houver promoção válida, o preço de venda é o promocional e o \"de\" é o normal.\nconst precos = (obj) => {\n  const preco = num(obj.price);\n  const promo = num(obj.promotional_price);\n  if (promo && preco && promo > 0 && promo < preco) return { price: promo, compare_at_price: preco, currency: MOEDA };\n  return { price: preco, currency: MOEDA };\n};\n\n// ---- coleta ------------------------------------------------------------------\n// 1) Categorias (id -> nome). São poucas, então vêm sempre.\nconst categorias = {};\nfor (const c of await buscarTudo('/categories', 'Categories', 'Category')) {\n  categorias[String(c.id)] = c.name;\n}\n\n// 2) Variações e produtos: tudo (completo) ou só os modificados (rápido).\nconst filtro = completo ? {} : { modified: desde };\nconst variacoes = await buscarTudo('/products/variants', 'Variants', 'Variant', filtro);\nlet produtosTray = await buscarTudo('/products', 'Products', 'Product', filtro);\n\n// No modo rápido, uma variação pode ter mudado (ex.: estoque) sem o produto pai mudar.\n// Busca esses pais individualmente para poder enviá-los.\nif (!completo) {\n  const jaTem = new Set(produtosTray.map((p) => String(p.id)));\n  const faltam = [...new Set(variacoes.map((v) => String(v.product_id)))].filter((id) => !jaTem.has(id));\n  for (const id of faltam) {\n    const resp = await tray(`/products/${id}`);\n    if (resp.Product) produtosTray.push(resp.Product);\n  }\n}\n\nconst variacoesPorProduto = {};\nfor (const v of variacoes) (variacoesPorProduto[String(v.product_id)] ||= []).push(v);\n\n// No modo rápido, um produto com variação pode ter mudado sem nenhuma variação mudar.\n// Ele precisa ir com as variações dele: sem elas o ConversaLabs criaria uma variação\n// \"padrão\" sem preço. Busca as variações desses produtos.\nif (!completo) {\n  for (const p of produtosTray) {\n    const id = String(p.id);\n    if (String(p.has_variation) === '1' && !variacoesPorProduto[id]) {\n      const vs = await buscarTudo('/products/variants', 'Variants', 'Variant', { product_id: id });\n      if (vs.length) variacoesPorProduto[id] = vs;\n    }\n  }\n}\n\n// ---- montagem no formato do catálogo ----------------------------------------\n// Variações não enviadas continuam como estão no catálogo, então no modo rápido\n// basta mandar as que mudaram.\nconst produtos = produtosTray.map((p) => {\n  // Oculto ou indisponível na Tray => rascunho no catálogo (não aparece para venda).\n  const ativo = String(p.available) === '1' && String(p.available_in_store ?? '1') === '1';\n  const imagens = (p.ProductImage || [])\n    .map((img, i) => ({ url: img.https || img.http, position: i, primary: i === 0 }))\n    .filter((img) => img.url);\n\n  // Slug único: último trecho do slug da Tray. Sem isso, produtos com o mesmo nome\n  // são fundidos num só pelo ConversaLabs (ele procura pelo slug derivado do nome).\n  const slug = String(p.slug || '').split('/').filter(Boolean).pop() || `tray-${p.id}`;\n\n  const base = {\n    external_id: String(p.id),\n    external_source: SOURCE,\n    name: p.name,\n    slug,\n    description: p.description || undefined,\n    status: ativo ? 'active' : 'draft',\n    brand: p.brand || undefined,\n    external_url: (p.url && (p.url.https || p.url.http)) || undefined,\n    images: imagens,                      // o ConversaLabs não baixa de novo uma URL que já tem\n  };\n\n  // Atributos do catálogo (Configurações → Atributos personalizados, modelo \"Produto\").\n  // Só vão as chaves com valor; as que o atendente preencher à mão continuam intactas.\n  const pesoGramas = num(p.weight);\n  const atributos = {\n    brand: p.brand || undefined,                                         // \"Marca\"\n    weight_kg: pesoGramas ? Math.round(pesoGramas) / 1000 : undefined,   // \"Peso (kg)\" — a Tray guarda em gramas\n  };\n  if (Object.values(atributos).some((v) => v !== undefined)) base.custom_attributes = atributos;\n\n  const nomeCategoria = categorias[String(p.category_id)];\n  if (nomeCategoria) base.category = { name: nomeCategoria, external_id: String(p.category_id) };\n\n  const vars = variacoesPorProduto[String(p.id)] || [];\n  if (vars.length) {\n      base.variants = vars.map((v) => {\n        const opcoes = {};\n        for (const s of v.Sku || []) if (s.type && s.value) opcoes[s.type] = String(s.value);\n        return {\n          external_id: String(v.id),\n          sku: v.reference || undefined,\n          name: Object.values(opcoes).join(' / ') || undefined,\n          ...precos(v),\n          stock_quantity: num(v.stock),\n          track_inventory: v.stock !== undefined,\n          barcode: v.ean || undefined,\n          options: Object.keys(opcoes).length ? opcoes : undefined,\n        };\n      });\n  } else {\n    Object.assign(base, precos(p), {\n      sku: p.reference || undefined,\n      stock_quantity: num(p.stock),\n      track_inventory: p.stock !== undefined,\n    });\n  }\n  return base;\n});\n\n// ---- lotes -------------------------------------------------------------------\n// O corpo é serializado AQUI, porque a assinatura HMAC precisa ser calculada\n// sobre exatamente os mesmos bytes que serão enviados.\nif (!produtos.length) return [];             // nada mudou: encerra sem enviar\n\nconst ts = String(Math.floor(Date.now() / 1000));\nconst saida = [];\nfor (let i = 0; i < produtos.length; i += LOTE) {\n  const lote = produtos.slice(i, i + LOTE);\n  saida.push({\n    json: {\n      ts,\n      modo: completo ? 'completo' : `rapido (desde ${desde})`,\n      delivery: `${ts}-${i / LOTE + 1}`,\n      body: JSON.stringify(lote),\n      quantidade: lote.length,\n    },\n  });\n}\nreturn saida;\n"
+      },
+      "id": "1b9b4b5c-5590-4ea3-a139-0697dea06de8",
+      "name": "Montar lotes Tray",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.ts }}.{{ $json.body }}",
+        "dataPropertyName": "sig",
+        "secret": "={{ $('Configuração').first().json.CL_SOURCE_SECRET }}",
+        "encoding": "hex"
+      },
+      "id": "fdf1e0b1-07bc-4a9c-ab86-9be420a06ebc",
+      "name": "Assinar lote (HMAC)",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        960,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.CL_URL.replace(/\\/+$/, '') }}/api/v1/accounts/{{ $('Configuração').first().json.CL_ACCOUNT_ID }}/catalog/sync/inbound",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Catalog-Sync-Source",
+              "value": "={{ String($('Configuração').first().json.CL_SOURCE_ID) }}"
+            },
+            {
+              "name": "X-Catalog-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-Catalog-Signature",
+              "value": "=sha256={{ $json.sig }}"
+            },
+            {
+              "name": "X-Catalog-Delivery",
+              "value": "={{ $json.delivery }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          }
+        }
+      },
+      "id": "38ebb744-985d-45ee-a2d7-8c81069bb997",
+      "name": "Enviar ao ConversaLabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Para usar em outro cliente\n1. Rode antes o workflow **ConversaLabs: instalar catálogo** na conta do cliente. Ele devolve `CL_SOURCE_ID` e `CL_SOURCE_SECRET`.\n2. Preencha o nó **Configuração**: endereço e conta do ConversaLabs, ID e segredo da fonte e o domínio da loja.\n3. No nó **Buscar token da Tray**, selecione o workflow que gera o token da Tray dessa loja. Ele precisa devolver o campo `token`.\n4. Rode o **Teste manual**, confira o catálogo e só então ative.\n\n**Agenda:** 03h completo; 8h, 12h, 16h e 20h só o que mudou desde ontem. Para mudar os horários, edite o nó Agenda.\n\n⚠️ Depois de preenchido, o nó Configuração contém o segredo da fonte. Não compartilhe o workflow preenchido.",
+        "height": 380,
+        "width": 440
+      },
+      "id": "02a47b36-9a2b-4508-8f90-ec9a8c4930e3",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "teste-catalogo-imperador-d318249af655",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "993a81fe-ebf9-4a90-9888-38a8b8ca4864",
+      "name": "Teste (webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "8e714dac-d155-4ea0-8728-b07083197e2d"
+    }
+  ],
+  "connections": {
+    "Agenda (completo 03h, rápido 8h/12h/16h/20h)": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Teste manual": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Buscar token da Tray",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar token da Tray": {
+      "main": [
+        [
+          {
+            "node": "Montar lotes Tray",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar lotes Tray": {
+      "main": [
+        [
+          {
+            "node": "Assinar lote (HMAC)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assinar lote (HMAC)": {
+      "main": [
+        [
+          {
+            "node": "Enviar ao ConversaLabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Teste (webhook)": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "b144758e-69d3-4b17-b00f-fb459fd7607c",
+  "activeVersionId": "b144758e-69d3-4b17-b00f-fb459fd7607c",
+  "versionCounter": 3,
+  "triggerCount": 1,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-02T11:22:58.743Z",
+      "createdAt": "2026-12-02T11:22:58.743Z",
+      "role": "workflow:owner",
+      "workflowId": "HyXwqqbq8jp7j78p",
+      "projectId": "C5aD6UPns470KPiT",
+      "project": {
+        "updatedAt": "2026-02-18T10:56:45.246Z",
+        "createdAt": "2026-02-12T20:28:11.259Z",
+        "id": "C5aD6UPns470KPiT",
+        "name": "Ramon Duarte <ramon26player@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "creatorId": "03aed1aa-1435-40b4-9d79-a70ab09e1ab8"
+      }
+    }
+  ]
+}
