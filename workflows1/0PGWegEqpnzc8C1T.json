@@ -1,0 +1,1543 @@
+{
+  "updatedAt": "2026-12-03T17:21:11.400Z",
+  "createdAt": "2026-12-03T17:20:04.419Z",
+  "id": "0PGWegEqpnzc8C1T",
+  "name": "ROBÔ – detalhes do produto (Imperador)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "robo-detalhes-produto-imperador",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2381cb9b-eb3f-4a21-8114-3a61abade871",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "20a16146-699f-4b84-8a93-37e829569b25"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6ae1252e-4e0d-40bf-9070-46062c3f9098",
+              "name": "LOJA_API",
+              "type": "string",
+              "value": "https://www.imperadordoslustres.com.br/web_api"
+            },
+            {
+              "id": "c626712c-2090-4f38-99c8-239d00f8cc16",
+              "name": "ROBO_CHAVE",
+              "type": "string",
+              "value": "5815f7f9d93115d5fe4442bdf01860eccac6adcf995106f2"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "11f94ba7-122c-4af7-94d0-1b1b3c7e8c85",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "LqTstnWZGbYy8pHB",
+          "cachedResultName": "[func] TOKEN IMPERADOR"
+        },
+        "options": {}
+      },
+      "id": "1b3d3084-a084-49d1-a4d8-08204bd15e7e",
+      "name": "Token Tray",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n — nó Code \"Detalhes do produto\" (Run Once for All Items) do fluxo \"ROBÔ – detalhes do produto (Tray)\" do kit.\n// Chave e endereço da loja vêm do nó \"Configuração\" (ROBO_CHAVE, LOJA_API).\n// Entrada: item do nó \"Token Tray\" (campo `token`); o nome do produto vem do nó \"Webhook\".\n// Chamado pela ferramenta do robô do ConversaLabs. Só leitura na Tray.\n//\n// Por que existe: o cartão do produto no ConversaLabs mostra a descrição inteira, então o catálogo\n// vai sem descrição (cartão limpo) e o robô busca a ficha técnica e o link aqui, só quando o\n// cliente pede detalhes de um modelo.\n//\n// Corpo esperado (JSON): { nome }  — o nome do produto exatamente como veio da busca do catálogo.\n// Resposta: { encontrado, nome, link, descricao } ou { encontrado: false, orientacao }.\n\nconst cfg = $('Configuração').first().json;\nconst CHAVE = String(cfg.ROBO_CHAVE || '');\nconst API = String(cfg.LOJA_API || '').replace(/\\/+$/, '');\nif (!CHAVE || CHAVE.startsWith('COLE_') || !/^https:\\/\\//.test(API)) {\n  return [{ json: { ok: false, erro: 'configuracao_incompleta', _status: 500 } }];\n}\nconst DESCRICAO_MAX = 1500;\n\nconst wh = $('Webhook').first().json;\nconst headers = wh.headers || {};\nconst body = wh.body || {};\nif ((headers['x-robo-chave'] || '') !== CHAVE) {\n  return [{ json: { ok: false, erro: 'nao_autorizado', _status: 401 } }];\n}\n\nconst token = $input.first().json.token;\nif (!token) return [{ json: { ok: false, erro: 'token_tray_indisponivel', _status: 502 } }];\n\nconst nome = String(body.nome || '').trim();\nif (!nome) {\n  return [{ json: { ok: true, encontrado: false, orientacao: 'Informe em \"nome\" o nome do produto exatamente como veio da busca do catálogo.' } }];\n}\n\nconst tray = (caminho, qs = {}) => this.helpers.httpRequest({\n  method: 'GET', url: `${API}${caminho}`, qs: { access_token: token, ...qs }, json: true,\n});\n\n// O filtro de nome da Tray só acha o nome idêntico (espaço duplo incluso). Em vez dele, guarda a\n// lista de nomes da loja (id, nome, disponível) por 6 horas e compara sem acento, sem caixa e\n// sem espaços extras: primeiro o nome igual, depois o que contém todas as palavras pedidas.\nconst norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()\n  .replace(/[^a-z0-9]+/g, ' ').trim();\nconst cache = $getWorkflowStaticData('global');\nif (!cache.produtos || !cache.em || Date.now() - cache.em > 6 * 3600 * 1000) {\n  const todos = [];\n  for (let page = 1; page <= 40; page++) {\n    const r = await tray('/products', { limit: 50, page });\n    const lista = (r.Products || []).map((x) => x.Product || x);\n    todos.push(...lista.map((p) => ({ id: p.id, nome: p.name, ativo: String(p.available) === '1' })));\n    const pg = r.paging || {};\n    if (!lista.length || page * 50 >= (pg.total || 0)) break;\n  }\n  cache.produtos = todos;\n  cache.em = Date.now();\n}\nconst alvo = norm(nome);\nconst palavras = alvo.split(' ').filter(Boolean);\nconst candidatos = cache.produtos\n  .map((p) => {\n    const n = norm(p.nome);\n    const iguais = n === alvo;\n    const cobre = palavras.filter((w) => ` ${n} `.includes(` ${w} `)).length / (palavras.length || 1);\n    return { p, nota: (iguais ? 2 : cobre) + (p.ativo ? 0.01 : 0) };\n  })\n  .filter((c) => c.nota >= 1)\n  .sort((a, b) => b.nota - a.nota);\nconst exato = candidatos.length && candidatos[0].nota >= 2;\nif (!exato && candidatos.length > 1) {\n  return [{ json: { ok: true, encontrado: false, opcoes: candidatos.slice(0, 5).map((c) => c.p.nome),\n    orientacao: 'Mais de um produto combina. Consulte de novo com o nome completo de um destes.' } }];\n}\nconst produto = candidatos.length ? candidatos[0].p : null;\nif (!produto) {\n  return [{ json: { ok: true, encontrado: false, orientacao: 'Busque o produto de novo no catálogo e use o nome exatamente como veio no resultado.' } }];\n}\n\n// A listagem não traz a descrição: ela vem só na consulta do produto.\nconst det = (await tray(`/products/${produto.id}`)).Product || produto;\n\nconst ACENTOS = { acute: '́', grave: '̀', circ: '̂', tilde: '̃', uml: '̈', cedil: '̧', ring: '̊' };\nconst ENTIDADES = {\n  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '\"', apos: \"'\", ordm: 'º', ordf: 'ª', deg: '°', ndash: '–', mdash: '—',\n  hellip: '…', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', bull: '•', middot: '·', times: '×', frac12: '½', sup2: '²', sup3: '³',\n};\nconst texto = (html) => String(html || '').replace(/\\r/g, '')\n  .replace(/<(script|style)[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')\n  .replace(/<br\\s*\\/?>|<\\/(p|div|li|h[1-6]|tr)>/gi, '\\n')\n  .replace(/<li[^>]*>/gi, '- ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))\n  .replace(/&#(\\d+);/g, (_, d) => String.fromCodePoint(Number(d)))\n  .replace(/&([A-Za-z])(acute|grave|circ|tilde|uml|cedil|ring);/g, (_, l, a) => (l + ACENTOS[a]).normalize('NFC'))\n  .replace(/&([a-z0-9]+);/gi, (_, e) => ENTIDADES[e.toLowerCase()] ?? ' ')\n  .replace(/[ \\t ]+/g, ' ')\n  .replace(/ *\\n */g, '\\n')\n  .replace(/^[-\\s]+$/gm, '')\n  .replace(/\\n{2,}/g, '\\n')\n  .trim();\n\nlet descricao = texto(det.description);\nif (descricao.length > DESCRICAO_MAX) descricao = `${descricao.slice(0, DESCRICAO_MAX)}…`;\nconst link = (det.url && (det.url.https || det.url.http)) || null;\n\nreturn [{ json: {\n  ok: true,\n  encontrado: true,\n  nome: det.name,\n  link,\n  descricao: descricao || null,\n  observacao: descricao ? undefined : 'Este produto não tem descrição cadastrada: diga que vai confirmar os detalhes com a equipe.',\n} }];\n"
+      },
+      "id": "7d869d19-44b3-4249-854c-a25fa595bd3a",
+      "name": "Detalhes do produto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify(Object.fromEntries(Object.entries($json).filter(([k]) => k !== \"_status\"))) }}",
+        "options": {
+          "responseCode": "={{ $json._status || 200 }}"
+        }
+      },
+      "id": "700459ea-cd13-4061-b257-553522c16397",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Detalhes do produto para o robô\n1. **Configuração**: `LOJA_API` e `ROBO_CHAVE` (a mesma do segredo ROBO_CHAVE do robô).\n2. **Token Tray**: fluxo de token DESTA loja.\n3. **Webhook**: `robo-detalhes-produto-<loja>`.\nO robô chama com header `x-robo-chave` e corpo `{nome}`. Devolve ficha técnica (texto) e link da página. Só leitura na Tray.",
+        "height": 260,
+        "width": 520
+      },
+      "id": "2f9cc875-751d-4fdd-8088-58eeebafb52e",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -320
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Token Tray",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Tray": {
+      "main": [
+        [
+          {
+            "node": "Detalhes do produto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detalhes do produto": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "staticData": {
+    "global": {
+      "produtos": [
+        {
+          "id": "1",
+          "nome": "PRODUTO DE TESTE",
+          "ativo": false
+        },
+        {
+          "id": "5",
+          "nome": "Abajur Artis 7029 Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "7",
+          "nome": "Abajur Canga 320E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "9",
+          "nome": "Abajur Requint 8901 Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "11",
+          "nome": "Abajur Rustico 550E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "13",
+          "nome": "Abajur Rustico 600E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "15",
+          "nome": "Aplique Canga 300E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "17",
+          "nome": "Arandela Artis 7030 Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "19",
+          "nome": "Arandela Canga 330E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "21",
+          "nome": "Arandela Canga 332E Luminária Rústica 2 Lâmpada Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "23",
+          "nome": "Arandela Country 1100E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "25",
+          "nome": "Arandela Country 1201E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "27",
+          "nome": "Arandela Country 940E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "29",
+          "nome": "Arandela Country 1200E Luminária Rústica 2 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "31",
+          "nome": "Arandela Estancia 730E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "33",
+          "nome": "Arandela Lampiao 880E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "35",
+          "nome": "Arandela Lanterna 750E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "37",
+          "nome": "Arandela Requint 8902 Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "39",
+          "nome": "Arandela Roda de Carroça 601E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "41",
+          "nome": "Arandela Roda de Carroça 901E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "43",
+          "nome": "Arandela Roda de Carroça 902E Luminária Rústica 2 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "45",
+          "nome": "Arandela Roda de Carroça 602E Luminária Rústica 2 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "47",
+          "nome": "Arandela Rustica 500E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "49",
+          "nome": "Arandela Rustica 700E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "51",
+          "nome": "Arandela Rustica 702E Luminária Rústica 2 lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "53",
+          "nome": "Arandela Sela de Cavalo 930E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "55",
+          "nome": "Coluna Requint 8300E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "57",
+          "nome": "Coluna Square Grande 3217 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "59",
+          "nome": "Lustre Artis 7035E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "63",
+          "nome": "Lustre Canga 401E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "65",
+          "nome": "Lustre Canga 402E Luminária Rústica 2 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "67",
+          "nome": "Lustre Canga 403E Luminária Rústica 3 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "69",
+          "nome": "Lustre Country 1103E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "71",
+          "nome": "Lustre Country 1202E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "73",
+          "nome": "Lustre Country 942E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "75",
+          "nome": "Lustre Country 943E Luminária Rústica 3 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "77",
+          "nome": "Lustre Country 1204E Luminária Rústica 4 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "79",
+          "nome": "Lustre Country 945E Luminária Rústica 5 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "81",
+          "nome": "Lustre Country 1105E Luminária Rústica 5 lâmpadas  Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "83",
+          "nome": "Lustre Country 1206E Luminária Rústica 6 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "85",
+          "nome": "Lustre Country 1109E Luminária Rústica 9 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "97",
+          "nome": "Lustre Lampião 884E Luminária Rústica 4 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "99",
+          "nome": "Lustre Lampião 887E Luminária Rústica 7 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "101",
+          "nome": "Lustre Requint 8903E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "103",
+          "nome": "Lustre Requinte 8904E Luminária Rústica 2 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "105",
+          "nome": "Lustre Roda de Carroça 603E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "107",
+          "nome": "Lustre Roda de Carroça  903E Luminária Rústica 3 Lâmpadas  Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "109",
+          "nome": "Lustre Roda de Carroça 605E Luminária Rústica 5 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "111",
+          "nome": "Lustre Roda de Carroça 905E Luminária Rústica  5 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "113",
+          "nome": "Lustre Roda de Carroça 609E Luminária Rústica 9 Lâmpadas  Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "115",
+          "nome": "Lustre Roda de Carroça 909E Luminária Rústica 9 Lâmpadas  Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "117",
+          "nome": "Lustre Rústico 801E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "119",
+          "nome": "Lustre Rústico 722E Luminária Rústica 2 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "121",
+          "nome": "Lustre Rústico 803E Luminária Rústica 3 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "123",
+          "nome": "Lustre Rústico 503E Luminária Rústica 3 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "125",
+          "nome": "Lustre Rústico 804E Luminária Rústica 4 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "127",
+          "nome": "Lustre Rústico 724E Luminária Rustica 4 Lâmpadas  Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "129",
+          "nome": "Lustre Rústico 505E Luminária Rústica 5 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "131",
+          "nome": "Lustre Rústico 805E Luminária Rústica 5 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "133",
+          "nome": "Lustre Rústico 806E Luminária Rústica 6 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "135",
+          "nome": "Lustre Sela de Cavalo 933E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "137",
+          "nome": "Pendente Artis 7031E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "139",
+          "nome": "Pendente Canga 301E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "141",
+          "nome": "Pendente Canga 303E Luminária Rústica 3 lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "143",
+          "nome": "Pendente Canga duplo 302E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "145",
+          "nome": "Pendente Country 1101E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "147",
+          "nome": "Pendente Country Com Tulipa 021E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "149",
+          "nome": "Pendente Country 022E Com Tulipa Luminária Rústica 2 lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "151",
+          "nome": "Pendente Lampião 881E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "153",
+          "nome": "Pendente Lampião 882E Luminária Rústica 2 Lâmpadas Luminárias Müller 882E",
+          "ativo": true
+        },
+        {
+          "id": "155",
+          "nome": "Pendente Lanterna 751E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "165",
+          "nome": "Pendente Rústico 501E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "167",
+          "nome": "Pendente Rústico 551E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "169",
+          "nome": "Pendente Rustico 552E Luminária Rústica 2 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "171",
+          "nome": "Pendente Rustico 553E Luminária Rústica 3 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "173",
+          "nome": "Pendente Sela de Cavalo  931E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "175",
+          "nome": "Pendente Sela de Cavalo 932E Luminária Rústica 2 Lâmpada Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "181",
+          "nome": "Spot Country 011E Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "183",
+          "nome": "Spot Country 001E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "185",
+          "nome": "Spot Country 002E Luminária Rústica 2 Lâmpada Luminárias Müller 002E",
+          "ativo": true
+        },
+        {
+          "id": "187",
+          "nome": "Spot Country 012E Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "189",
+          "nome": "Vidro Cúpula Reposição BOLA  Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "191",
+          "nome": "Vidro Cúpula Reposição GENOVA (grande)  Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "193",
+          "nome": "Vidro Reposição GENOVA pequeno - Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "195",
+          "nome": "Vidro Cúpula Cúpula Reposição MANGA Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "197",
+          "nome": "Abajur Palha Natural Led Straw Mini 2500 Natural Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "201",
+          "nome": "Arandela Curve Led Straw 2511 Natural Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "203",
+          "nome": "Luminária Trilho Pendente 4xE27 Straw Nogueira 2554 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "205",
+          "nome": "Luminária Trilho Straw 2563 Palha Natural Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "207",
+          "nome": "Luminária Trilho Led G9 Straw 2564 Palha Natural Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "209",
+          "nome": "Pendente Palha Natural Straw 2545 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "211",
+          "nome": "Pendente Palha Natural Straw 2560 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "213",
+          "nome": "Pendente Palha Natural Straw 2551 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "215",
+          "nome": "Pendente Straw Mini 2501 NATURAL Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "217",
+          "nome": "Arandela De Parede Straw Mini Natural G9 Led Muller 2510na",
+          "ativo": true
+        },
+        {
+          "id": "219",
+          "nome": "Luminária Trilho String 2 Lâmpadas 3422",
+          "ativo": true
+        },
+        {
+          "id": "221",
+          "nome": "Luminária Trilho String 3 Lâmpada Filamento",
+          "ativo": true
+        },
+        {
+          "id": "223",
+          "nome": "Luminária Trilho String 4 Lâmpadas Filamento",
+          "ativo": true
+        },
+        {
+          "id": "227",
+          "nome": "Pendente String 3 Lâmpadas Filamento",
+          "ativo": true
+        },
+        {
+          "id": "229",
+          "nome": "Pendente String 5 Lâmpada Filamento",
+          "ativo": true
+        },
+        {
+          "id": "233",
+          "nome": "Pendente Aramado Wire Line Cilindro",
+          "ativo": true
+        },
+        {
+          "id": "235",
+          "nome": "Pendente Aramado Wire Line Quadratus",
+          "ativo": true
+        },
+        {
+          "id": "237",
+          "nome": "Abajur Aramado Wire Sphere",
+          "ativo": true
+        },
+        {
+          "id": "239",
+          "nome": "Abajur Aramado Wire Diamond",
+          "ativo": true
+        },
+        {
+          "id": "241",
+          "nome": "Arandela Aramada Wire Diamond",
+          "ativo": true
+        },
+        {
+          "id": "243",
+          "nome": "Pendente Aramado Wire Sphere",
+          "ativo": true
+        },
+        {
+          "id": "245",
+          "nome": "Pendente Aramado Wire Sphere 3 Lâmpadas",
+          "ativo": true
+        },
+        {
+          "id": "247",
+          "nome": "Pendente 2553 Palha Natural Straw 3 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "249",
+          "nome": "Abajur Quadratus Mini 312 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "251",
+          "nome": "Abajur Cilindro Mini 3101 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "261",
+          "nome": "Pendente Cilindro Mini 3112 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "263",
+          "nome": "Pendente Diamond - Luminárias Müller 3201",
+          "ativo": true
+        },
+        {
+          "id": "265",
+          "nome": "Pendente Quadratus Mini - Luminárias Müller 412",
+          "ativo": true
+        },
+        {
+          "id": "267",
+          "nome": "Pendente Square 1 lampada - Luminárias Müller 3221",
+          "ativo": true
+        },
+        {
+          "id": "269",
+          "nome": "Pendente Square 2lp -  Luminárias Müller 3222",
+          "ativo": true
+        },
+        {
+          "id": "271",
+          "nome": "Pendente Square 3lp -  Luminárias Müller 3223",
+          "ativo": true
+        },
+        {
+          "id": "273",
+          "nome": "Pendente Aramado Wire Sphere",
+          "ativo": true
+        },
+        {
+          "id": "279",
+          "nome": "Lustre Requinte 8906E Luminária Rústica 4 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "283",
+          "nome": "Pendente Palha Natural 2 Lampadas Straw 2552 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "285",
+          "nome": "Pendente Aramado Wire Diamond Giant",
+          "ativo": true
+        },
+        {
+          "id": "287",
+          "nome": "Pendente Aramado Wire Sphere Giant",
+          "ativo": true
+        },
+        {
+          "id": "289",
+          "nome": "Abajur Square - Luminárias Müller 3220",
+          "ativo": true
+        },
+        {
+          "id": "291",
+          "nome": "Arandela Square  Luminárias Müller 3200",
+          "ativo": true
+        },
+        {
+          "id": "365",
+          "nome": "Kit completo Luminária para Churrasqueira 220v",
+          "ativo": true
+        },
+        {
+          "id": "367",
+          "nome": "Arandela Palha Natural Straw Duo 2512 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "369",
+          "nome": "Lustre Straw 6 Lâmpadas Luminárias Müller 2576",
+          "ativo": true
+        },
+        {
+          "id": "371",
+          "nome": "Lustre Palha Natural Straw 4 Lâmpadas Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "373",
+          "nome": "Lustre Palha Natural Straw 8 Lâmpadas Luminárias Müller 2578",
+          "ativo": true
+        },
+        {
+          "id": "375",
+          "nome": "Coluna Palha Natural Straw 2516 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "377",
+          "nome": "Abajur Straw Cilindro 2570 Natural Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "379",
+          "nome": "Abajur Lamparina 1399E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "381",
+          "nome": "Arandela Lamparina 1310E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "383",
+          "nome": "Arandela Lamparina Curve 1300E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "385",
+          "nome": "Pendente Lamparina 1301E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "387",
+          "nome": "Pendente Lamparina Trilho 1313E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "389",
+          "nome": "Pendente Lamparina Trilho 1312E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "391",
+          "nome": "Lustre Lamparina 1303E Luminária Rústica Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "409",
+          "nome": "Abajur Luminária de Mesa Organic Luminárias Müller Natural",
+          "ativo": true
+        },
+        {
+          "id": "433",
+          "nome": "Abajur Palha Natural Led E27 Straw Sala 2550 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "437",
+          "nome": "Abajur Palha Natural Led Straw Mini 2500 Imbuia Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "439",
+          "nome": "Arandela Led Straw Mini 2510 Imbuia Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "443",
+          "nome": "Luminária Trilho Pendente 4xE27 Straw 2554 Natural Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "445",
+          "nome": "Luminária Palha Natural Trilho Pendente 4 Lâmpadas Straw 2554 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "449",
+          "nome": "Pendente Straw Mini 2501 IMBUIA Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "451",
+          "nome": "Luminária de Parede Arandela Led Straw Mini 2510 Freijó Palha Natural",
+          "ativo": true
+        },
+        {
+          "id": "461",
+          "nome": "Kit completo Luminária para Churrasqueira 110v",
+          "ativo": true
+        },
+        {
+          "id": "463",
+          "nome": "Pendente String 1 lâmpada E27 Filamento",
+          "ativo": true
+        },
+        {
+          "id": "481",
+          "nome": "Pendente Aramado Wire Diamond",
+          "ativo": true
+        },
+        {
+          "id": "485",
+          "nome": "Spot Cilindro Slim MR16",
+          "ativo": true
+        },
+        {
+          "id": "487",
+          "nome": "Spot Cilindro Slim MR11",
+          "ativo": true
+        },
+        {
+          "id": "489",
+          "nome": "Pendente Cilindro Slim MR16",
+          "ativo": true
+        },
+        {
+          "id": "491",
+          "nome": "Pendente Cilindro Slim MR11",
+          "ativo": true
+        },
+        {
+          "id": "493",
+          "nome": "Pendente Cilindro Slim G9",
+          "ativo": true
+        },
+        {
+          "id": "495",
+          "nome": "Arandela Moderna Com Palha Natural Dois Foco Led G9 Straw Mini 2510",
+          "ativo": true
+        },
+        {
+          "id": "503",
+          "nome": "Spot MR16 Cilindro 3300 Luminárias Müller GU10 Madeira",
+          "ativo": true
+        },
+        {
+          "id": "505",
+          "nome": "Spot PAR20 Cilindro 3320 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "507",
+          "nome": "Spot AR70 Cilindro 3370 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "509",
+          "nome": "Spot AR111 Cilindro 33111 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "511",
+          "nome": "Pendente Cilindro MR16 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "513",
+          "nome": "Pendente Cilindro MR16 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "515",
+          "nome": "Arandela Cilindro MR16 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "517",
+          "nome": "Arandela Dois Focos Cilindro MR16 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "519",
+          "nome": "Luminária de Teto Cilindro 3303 Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "521",
+          "nome": "Arandela Clear 155 Luminárias Müller",
+          "ativo": false
+        },
+        {
+          "id": "523",
+          "nome": "Pendente Clear 151 Luminárias Müller",
+          "ativo": false
+        },
+        {
+          "id": "525",
+          "nome": "Plafon Clear 154 Luminárias Müller",
+          "ativo": false
+        },
+        {
+          "id": "533",
+          "nome": "Lâmpada Led Bipino G9 2,5w Fosca Ourolux",
+          "ativo": false
+        },
+        {
+          "id": "535",
+          "nome": "Lâmpada Led Vintage Pera 4w Bivolt E27 2400k Luz Amarela",
+          "ativo": false
+        },
+        {
+          "id": "543",
+          "nome": "Lâmpada led Ourolux A60 Bulbo cor branco-quente 9W 110V/220V 3000K 806lm",
+          "ativo": false
+        },
+        {
+          "id": "545",
+          "nome": "Lâmpada led Ourolux A60 Bulbo cor branco-FRIO 9W 110V/220V 6500K 806lm",
+          "ativo": false
+        },
+        {
+          "id": "551",
+          "nome": "Arandela De Parede Straw Mini Freijo G9 Led Muller 2510 Com Interruptor",
+          "ativo": true
+        },
+        {
+          "id": "553",
+          "nome": "Coluna Palha Natural Straw Curve 2517",
+          "ativo": true
+        },
+        {
+          "id": "555",
+          "nome": "Arandela De Parede Straw Mini Natural G9 Led Muller 2510na Com Interruptor",
+          "ativo": true
+        },
+        {
+          "id": "557",
+          "nome": "Abajur Palha Natural Led Straw Mini 2500 Freijo Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "559",
+          "nome": "Coluna",
+          "ativo": false
+        },
+        {
+          "id": "561",
+          "nome": "Plafon Sobreposto Madeira 60cm Diâmetro",
+          "ativo": true
+        },
+        {
+          "id": "563",
+          "nome": "Plafon Sobrepor Madeira 45cm Diâmetro",
+          "ativo": true
+        },
+        {
+          "id": "567",
+          "nome": "Pendente Led G9 Straw Mini 2501 Palha Natural",
+          "ativo": true
+        },
+        {
+          "id": "575",
+          "nome": "Pendente Moderno Organic 4 Lampadas",
+          "ativo": true
+        },
+        {
+          "id": "577",
+          "nome": "Pendente Moderno Organic 2 lâmpada",
+          "ativo": true
+        },
+        {
+          "id": "579",
+          "nome": "Pendente Moderno Organic 3 lâmpada",
+          "ativo": true
+        },
+        {
+          "id": "581",
+          "nome": "Coluna Moderna Organic G9 Led",
+          "ativo": true
+        },
+        {
+          "id": "583",
+          "nome": "Abajur Organic Sala G9 LED",
+          "ativo": true
+        },
+        {
+          "id": "585",
+          "nome": "Abajur Moderno Organic Mini G9 LED",
+          "ativo": true
+        },
+        {
+          "id": "587",
+          "nome": "Arandela Moderna Organic",
+          "ativo": true
+        },
+        {
+          "id": "589",
+          "nome": "Arandela Preta Ajustavel Parede Led Integrado 3w Slim Cor Preto bivolt",
+          "ativo": false
+        },
+        {
+          "id": "591",
+          "nome": "Lustre Moderno Organic 3 Lâmpadas",
+          "ativo": true
+        },
+        {
+          "id": "593",
+          "nome": "Abajur Moderno Vênus",
+          "ativo": true
+        },
+        {
+          "id": "595",
+          "nome": "Abajur Moderno Vênus Curve",
+          "ativo": true
+        },
+        {
+          "id": "597",
+          "nome": "Pendente Moderno Vênus Mini",
+          "ativo": true
+        },
+        {
+          "id": "599",
+          "nome": "Pendente Moderno Vênus",
+          "ativo": true
+        },
+        {
+          "id": "601",
+          "nome": "Pendente Moderno Vênus 3 Lâmpadas",
+          "ativo": true
+        },
+        {
+          "id": "603",
+          "nome": "Abajur ORB G9 LED",
+          "ativo": true
+        },
+        {
+          "id": "605",
+          "nome": "Spot Cilindro Sobreposto Amadeirado Redondo",
+          "ativo": true
+        },
+        {
+          "id": "607",
+          "nome": "Arandela ORB G9 LED",
+          "ativo": true
+        },
+        {
+          "id": "609",
+          "nome": "Lustre ORB G9 LED",
+          "ativo": true
+        },
+        {
+          "id": "611",
+          "nome": "Lustre Pendente Cilindro 45cm 3 Lâmpadas",
+          "ativo": true
+        },
+        {
+          "id": "613",
+          "nome": "Arandela Moderna FIlamento String",
+          "ativo": true
+        },
+        {
+          "id": "615",
+          "nome": "Plafon Planus 3LP 49x49",
+          "ativo": true
+        },
+        {
+          "id": "617",
+          "nome": "Plafon Planus 2LP 39x39",
+          "ativo": true
+        },
+        {
+          "id": "619",
+          "nome": "Luminária de Mesa Abajur Oxford Mini Lâmpada G9",
+          "ativo": true
+        },
+        {
+          "id": "621",
+          "nome": "Arandela Oxford Mini Lâmpada G9",
+          "ativo": true
+        },
+        {
+          "id": "623",
+          "nome": "Luminária de Mesa Abajur Oxford Classic Lâmpada E27",
+          "ativo": true
+        },
+        {
+          "id": "625",
+          "nome": "Luminária de Mesa Abajur Oxford Mini Lâmpada G9",
+          "ativo": true
+        },
+        {
+          "id": "627",
+          "nome": "Luminária de Mesa Abajur Oxford Base Lâmpada E27",
+          "ativo": true
+        },
+        {
+          "id": "629",
+          "nome": "Pendente Oxford 1 Lâmpada 20x32cm",
+          "ativo": true
+        },
+        {
+          "id": "631",
+          "nome": "Pendente Oxford 1 Lâmpada 16x30cm",
+          "ativo": true
+        },
+        {
+          "id": "633",
+          "nome": "Pendente Oxford 1 Lâmpada 39cm",
+          "ativo": true
+        },
+        {
+          "id": "635",
+          "nome": "Pendente Oxford Mini 1 Lâmpada",
+          "ativo": true
+        },
+        {
+          "id": "637",
+          "nome": "Pendente Oxford 1 Lâmpada 45cm",
+          "ativo": true
+        },
+        {
+          "id": "639",
+          "nome": "Spot Plafonieri Sobreposto Oxford",
+          "ativo": true
+        },
+        {
+          "id": "641",
+          "nome": "Coluna Oxford",
+          "ativo": true
+        },
+        {
+          "id": "643",
+          "nome": "Luminária Trilho Oxford 3 Lâmpadas",
+          "ativo": true
+        },
+        {
+          "id": "645",
+          "nome": "Coluna Oxford Black",
+          "ativo": true
+        },
+        {
+          "id": "647",
+          "nome": "Pendente Oxford Black 1 Lâmpada 45cm",
+          "ativo": true
+        },
+        {
+          "id": "649",
+          "nome": "Pendente Oxford Black 1 Lâmpada 60cm",
+          "ativo": true
+        },
+        {
+          "id": "651",
+          "nome": "Luminária de Parede Arandela JIRO",
+          "ativo": true
+        },
+        {
+          "id": "653",
+          "nome": "Luminária Pendente  JIRO",
+          "ativo": true
+        },
+        {
+          "id": "655",
+          "nome": "Arandela Mebius",
+          "ativo": true
+        },
+        {
+          "id": "657",
+          "nome": "Abajur Mebius Sala",
+          "ativo": true
+        },
+        {
+          "id": "659",
+          "nome": "Coluna Mebios",
+          "ativo": true
+        },
+        {
+          "id": "661",
+          "nome": "Pendente Domus 1 Lâmpada",
+          "ativo": true
+        },
+        {
+          "id": "663",
+          "nome": "Spot Crypton 2 Lâmpada",
+          "ativo": true
+        },
+        {
+          "id": "665",
+          "nome": "Spot Crypton 3 Lâmpada",
+          "ativo": true
+        },
+        {
+          "id": "667",
+          "nome": "Pendente Plástico Injetado 1 Lâmpada",
+          "ativo": true
+        },
+        {
+          "id": "669",
+          "nome": "Pendente Plástico Injetado 2 Lâmpada",
+          "ativo": true
+        },
+        {
+          "id": "671",
+          "nome": "Abajur Quasar Luminárias Müller",
+          "ativo": true
+        },
+        {
+          "id": "673",
+          "nome": "Lâmpada LED AR111 12w 2700k PIX",
+          "ativo": false
+        },
+        {
+          "id": "675",
+          "nome": "Spot De Sobrepor Redondo Loch Preto Mr16 Gu10 Direcionável 14x8cm 110v/220v",
+          "ativo": false
+        },
+        {
+          "id": "681",
+          "nome": "Arandela de Parede LED Niere Quadrado Facho Quádruplo Externo 3000K 4W Bivolt 12x12x3cm Policarbonato Preto Nordecor 2662",
+          "ativo": false
+        },
+        {
+          "id": "683",
+          "nome": "Lâmpada LED GU10 MR16 3000K Pix Iluminação 7W",
+          "ativo": false
+        },
+        {
+          "id": "685",
+          "nome": "Lâmpada LED MR11 Mini Dicroica 3,5W Bivolt 36° 3000K Quente GU10 Pix Iluminação",
+          "ativo": false
+        },
+        {
+          "id": "687",
+          "nome": "Lâmpada LED PAR20 E27 36° 2700K 7W Bivolt - PIX Iluminação 36505976",
+          "ativo": false
+        },
+        {
+          "id": "689",
+          "nome": "Fita De Led Cob 3000k Ip20 12w/m Irc90 Cor da luz Branco-quente Tensão de operação 12V",
+          "ativo": false
+        },
+        {
+          "id": "691",
+          "nome": "Fonte Drive Slim 12V 10A Chaveada 120W",
+          "ativo": false
+        },
+        {
+          "id": "693",
+          "nome": "Fita Led smd 120led/m 2835 12v Ip20 12w/mt 3000k Branco Quente",
+          "ativo": false
+        },
+        {
+          "id": "695",
+          "nome": "Spot De Embutir Gu10 Quadrado Plano Móvel Mr16 Branco PIX",
+          "ativo": false
+        },
+        {
+          "id": "697",
+          "nome": "Spot Embutido Branco Super Led Direcionável 5w Quadrado 3000k Bivolt Ourolux",
+          "ativo": false
+        },
+        {
+          "id": "699",
+          "nome": "Spot Embutido Branco Super Led Direcionável 3w Quadrado 3000k Bivolt Ourolux",
+          "ativo": false
+        },
+        {
+          "id": "701",
+          "nome": "Luminária Multiuso Slim 30 LEDS Lítio Sem Alça 2W 6500k Ourolux Bivolt 110v/220v",
+          "ativo": false
+        },
+        {
+          "id": "703",
+          "nome": "Spot de Embutir Face Recuado Quadrado Preto PAR20 13x13x3,5cm Pix",
+          "ativo": false
+        },
+        {
+          "id": "705",
+          "nome": "Spot de Embutir Face Plana Quadrado Branco PAR20 13x13x3,5cm ABS PIX E27",
+          "ativo": false
+        },
+        {
+          "id": "707",
+          "nome": "Spot de Embutir Face Recuada Quadrado Branco Dicroica MR16 10x10x3,5cm PIX GU10",
+          "ativo": false
+        },
+        {
+          "id": "709",
+          "nome": "Spot de Embutir Face Recuada Quadrado Preto Dicroica MR16 10x10x3,5cm PIX GU10",
+          "ativo": false
+        },
+        {
+          "id": "711",
+          "nome": "Refletor Projetor Led 100w Ourolux Superled 6500k Branco  IP65 110/220V",
+          "ativo": false
+        },
+        {
+          "id": "713",
+          "nome": "Painel Luminária de Embutir LED Pop Plafon Quadrado Bivolt 6400K 18W Ourolux 3207 Alumínio e Poliestireno Branco 21,8 x 21,8",
+          "ativo": false
+        },
+        {
+          "id": "715",
+          "nome": "Spot de Embutir Face Plana Quadrado Preto PAR20 13x13x3,5cm ABS PIX E27",
+          "ativo": false
+        },
+        {
+          "id": "717",
+          "nome": "Spot De Embutir Gu10 Quadrado Plano Móvel Mr16 Preto PIX",
+          "ativo": false
+        },
+        {
+          "id": "719",
+          "nome": "Painel Luminária de Embutir LED Pop Plafon Quadrado Bivolt 3000K 18W Ourolux 3207 Alumínio e Poliestireno Branco 21,8 x 21,8",
+          "ativo": false
+        },
+        {
+          "id": "721",
+          "nome": "Painel Luminária de Embutir LED Pop Plafon Quadrado Bivolt 6500K 24W Ourolux 3205 Alumínio e Poliestireno Branco 29,5 X 29,5",
+          "ativo": false
+        },
+        {
+          "id": "723",
+          "nome": "Painel Luminária de Embutir LED Pop Plafon Quadrado Bivolt 2700K 24W Ourolux 3205 Alumínio e Poliestireno Branco 29,5 X 29,5",
+          "ativo": false
+        },
+        {
+          "id": "725",
+          "nome": "Painel Luminária de Embutir LED Pop Plafon Quadrado Bivolt 4000K 24W Ourolux 3205 Alumínio e Poliestireno Branco 29,5 X 29,5",
+          "ativo": false
+        },
+        {
+          "id": "729",
+          "nome": "Spot De Embutir Dicroica Quadrado Mr16 Face Plana Branco 110V/220V",
+          "ativo": false
+        },
+        {
+          "id": "733",
+          "nome": "Spot Par20 Redondo Preto Pix acompanha soquete de instalação",
+          "ativo": false
+        },
+        {
+          "id": "735",
+          "nome": "Arandela Oxford Duo G9 LED 2 LAMPADAS",
+          "ativo": true
+        },
+        {
+          "id": "737",
+          "nome": "Trilho Straw L2554NA",
+          "ativo": false
+        },
+        {
+          "id": "739",
+          "nome": "Arandela De Parede Palha Natural Straw Mini Freijo G9 Led Muller Com Interruptor Integrado",
+          "ativo": true
+        },
+        {
+          "id": "741",
+          "nome": "Spot Sobrepor Cilindro Freijo Gu10 Mr16 Müller 3300 Amadeirado",
+          "ativo": true
+        },
+        {
+          "id": "753",
+          "nome": "Lâmpada Halógena Ouropin G9 60W Fosca",
+          "ativo": false
+        },
+        {
+          "id": "755",
+          "nome": "Luminária de Parede Arandela Minimalista Freijo Imperador Dos Lustres",
+          "ativo": true
+        },
+        {
+          "id": "757",
+          "nome": "Spot Embutido Quadrado Mr16 Amadeirado Gu10 Freijo Freijó",
+          "ativo": true
+        },
+        {
+          "id": "759",
+          "nome": "Arandela Slim Cilindro FREIJO 2 fachos de luz",
+          "ativo": true
+        },
+        {
+          "id": "761",
+          "nome": "Plafon Straw Palha Natural 45cm ou 60cm",
+          "ativo": true
+        },
+        {
+          "id": "763",
+          "nome": "Plafon Oxford 45cm ou 60cm",
+          "ativo": true
+        },
+        {
+          "id": "765",
+          "nome": "Spot Embutido Redondo Mr16 Amadeirado Gu10 Freijo Freijó",
+          "ativo": true
+        },
+        {
+          "id": "767",
+          "nome": "Lustre Pendente Onda 3000k IRC&gt;90 LED INTEGRADA 1800 lumens",
+          "ativo": true
+        },
+        {
+          "id": "769",
+          "nome": "Vidro Cúpula Reposição CILINDRO Luminárias Müller",
+          "ativo": true
+        }
+      ],
+      "em": 1796318477011
+    }
+  },
+  "meta": null,
+  "pinData": null,
+  "versionId": "c88fed22-0d4d-48eb-9b84-517c260640bc",
+  "activeVersionId": "c88fed22-0d4d-48eb-9b84-517c260640bc",
+  "versionCounter": 7,
+  "triggerCount": 1,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-03T17:20:04.419Z",
+      "createdAt": "2026-12-03T17:20:04.419Z",
+      "role": "workflow:owner",
+      "workflowId": "0PGWegEqpnzc8C1T",
+      "projectId": "C5aD6UPns470KPiT",
+      "project": {
+        "updatedAt": "2026-02-18T10:56:45.246Z",
+        "createdAt": "2026-02-12T20:28:11.259Z",
+        "id": "C5aD6UPns470KPiT",
+        "name": "Ramon Duarte <ramon26player@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "creatorId": "03aed1aa-1435-40b4-9d79-a70ab09e1ab8"
+      }
+    }
+  ]
+}
