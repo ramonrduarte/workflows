@@ -1,0 +1,615 @@
+{
+  "updatedAt": "2026-12-21T17:44:48.199Z",
+  "createdAt": "2026-12-21T17:44:48.199Z",
+  "id": "NquBC0EMRyA7Nt5I",
+  "name": "Comprovantes WhatsApp → IPTV (baixa)",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Comprovantes → baixa no IPTV\n1. Preencha o nó **Config**: token do Chatwoot (Perfil › Token de acesso) e o `API_TOKEN_WHATSAPP` do IPTV.\n2. No nó **IA lê comprovante**, escolha a sua credencial da **OpenAI**.\n3. Ative e cole a **Production URL** do webhook no Chatwoot: Configurações › Integrações › Webhooks, evento **Mensagem criada**.\n4. Coloque a etiqueta do Config (padrão `baixa-automatica`) na **conversa ou no contato** dos clientes que entram no fluxo.\n\nSó lê anexos (imagem ou PDF) **recebidos** na caixa do Config (padrão *Celular*). O resultado vai como **nota privada** na conversa; o cliente só recebe resposta se `responder_cliente` estiver ligado e a baixa tiver sido feita.",
+        "height": 360,
+        "width": 620,
+        "color": 4
+      },
+      "name": "Nota c468ee",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        16
+      ],
+      "id": "86c3540b-033d-4522-9d74-99a388f07a2e"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatwoot-comprovantes",
+        "options": {}
+      },
+      "name": "Webhook Chatwoot",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        192,
+        480
+      ],
+      "webhookId": "0c87de8b-34a0-4d8a-af91-27683c785d5b",
+      "id": "20114dca-69f7-4532-9922-2acb93f96657"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f7d99378-1458-4fea-8a47-b214433b8c52",
+              "name": "chatwoot_url",
+              "value": "https://chatwoot.losangosolucoes.com.br",
+              "type": "string"
+            },
+            {
+              "id": "939c3e70-7b91-4b3b-a2be-b94ff8bced15",
+              "name": "account_id",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "b164f7a1-9e10-4f49-a20d-120089d9a184",
+              "name": "chatwoot_token",
+              "value": "COLE_AQUI_O_TOKEN_DO_CHATWOOT",
+              "type": "string"
+            },
+            {
+              "id": "a686dd45-d228-481c-be85-9493aa5fe56d",
+              "name": "caixa_nome",
+              "value": "Celular",
+              "type": "string"
+            },
+            {
+              "id": "07bdfa0e-e095-4fad-a965-af2df378edba",
+              "name": "etiqueta",
+              "value": "baixa-automatica",
+              "type": "string"
+            },
+            {
+              "id": "8615c662-0ab9-4efe-8aca-807f07234036",
+              "name": "iptv_url",
+              "value": "https://tv.rdmon.com",
+              "type": "string"
+            },
+            {
+              "id": "2e9dde9b-c3ab-4e35-8d85-9adc44b10c6e",
+              "name": "iptv_token",
+              "value": "COLE_AQUI_O_API_TOKEN_WHATSAPP_DO_IPTV",
+              "type": "string"
+            },
+            {
+              "id": "87f83733-e79c-4dd7-9e96-14fe302f05b4",
+              "name": "modelo",
+              "value": "gpt-5.4-mini",
+              "type": "string"
+            },
+            {
+              "id": "160d38be-bac6-4264-9302-aef58627c5a1",
+              "name": "responder_cliente",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "6af33950-14ca-417f-9366-81d12676cddd",
+              "name": "mensagem_cliente",
+              "value": "Pagamento recebido, obrigado! ✅",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        480
+      ],
+      "id": "dd406c12-bc5f-4f4c-8ddf-5aff6e8fc9be"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $('Webhook Chatwoot').first().json.body || {};\nconst cfg = $('Config').first().json;\nconst inboxNome = String(b.inbox?.name || '').trim().toLowerCase();\n\nconst anexos = (b.attachments || []).map(a => {\n  let url = a.data_url || a.file_url || '';\n  if (url && !/^https?:/i.test(url)) url = cfg.chatwoot_url + url;\n  const nome = (url.split('?')[0].split('/').pop() || '').toLowerCase();\n  const tipo = a.file_type || '';\n  const pdf = nome.endsWith('.pdf') || /pdf/i.test(a.content_type || '');\n  return { url, nome, tipo, pdf, id: a.id };\n}).filter(a => a.url && (a.tipo === 'image' || a.pdf));\n\nconst ok = b.event === 'message_created'\n  && (b.message_type === 'incoming' || b.message_type === 0)\n  && b.private !== true\n  && inboxNome === String(cfg.caixa_nome).trim().toLowerCase()\n  && anexos.length > 0;\nif (!ok) return [];\n\nconst conv = b.conversation || {};\nconst remetente = b.sender || conv.meta?.sender || {};\nreturn [{ json: {\n  conversa_id: conv.id,\n  mensagem_id: b.id,\n  contato_id: remetente.id,\n  whatsapp: remetente.phone_number || '',\n  contato_nome: remetente.name || '',\n  labels_conversa: Array.isArray(conv.labels) ? conv.labels : null,\n  anexos,\n} }];\n"
+      },
+      "name": "Filtra Mensagem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        480
+      ],
+      "id": "17c1eddc-d151-42d9-aa37-d29d00bbc006"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/contacts/{{ $json.contato_id }}/labels",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "CW Etiquetas do Contato",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        864,
+        480
+      ],
+      "id": "e5e52ef1-1ebe-4c08-88a2-3eaa33e6eae9",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Filtra Mensagem').first().json;\nconst cfg = $('Config').first().json;\nconst alvo = String(cfg.etiqueta).trim().toLowerCase();\nconst doContato = ($json.payload || []).map(l => String(l).toLowerCase());\nconst daConversa = (m.labels_conversa || []).map(l => String(l).toLowerCase());\nif (!doContato.includes(alvo) && !daConversa.includes(alvo)) return [];\n// Um item por anexo\nreturn m.anexos.map((a, i) => ({ json: { ...m, anexo: a, mensagem_ref: m.anexos.length > 1 ? `${m.mensagem_id}-${i + 1}` : String(m.mensagem_id) } }));\n"
+      },
+      "name": "Tem Etiqueta?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1072,
+        480
+      ],
+      "id": "be17aa42-dfe2-4ac6-96c5-56c7be849a94"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.anexo.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "name": "Baixa Arquivo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1296,
+        480
+      ],
+      "id": "8b77dbe9-9c32-4c7e-b9da-1992edcf5d2e",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "binaryData": true,
+        "type": "SHA256",
+        "dataPropertyName": "arquivo_hash"
+      },
+      "name": "SHA-256",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        400
+      ],
+      "id": "8685fd22-90bb-4bef-8b53-f1c811662937"
+    },
+    {
+      "parameters": {
+        "jsCode": "const SCHEMA = {\"type\": \"object\", \"properties\": {\"eh_comprovante\": {\"type\": \"boolean\"}, \"agendamento\": {\"type\": \"boolean\"}, \"valor\": {\"type\": \"number\"}, \"data_pagamento\": {\"type\": \"string\"}, \"hora\": {\"type\": \"string\"}, \"id_transacao\": {\"type\": \"string\"}, \"tipo\": {\"type\": \"string\", \"enum\": [\"pix\", \"ted\", \"doc\", \"boleto\", \"deposito\", \"transferencia\", \"outro\", \"\"]}, \"pagador_nome\": {\"type\": \"string\"}, \"pagador_documento\": {\"type\": \"string\"}, \"pagador_banco\": {\"type\": \"string\"}, \"recebedor_nome\": {\"type\": \"string\"}, \"recebedor_documento\": {\"type\": \"string\"}, \"recebedor_chave\": {\"type\": \"string\"}, \"recebedor_banco\": {\"type\": \"string\"}, \"confianca\": {\"type\": \"string\", \"enum\": [\"alta\", \"media\", \"baixa\"]}, \"observacao\": {\"type\": \"string\"}}, \"additionalProperties\": false, \"required\": [\"eh_comprovante\", \"agendamento\", \"valor\", \"data_pagamento\", \"hora\", \"id_transacao\", \"tipo\", \"pagador_nome\", \"pagador_documento\", \"pagador_banco\", \"recebedor_nome\", \"recebedor_documento\", \"recebedor_chave\", \"recebedor_banco\", \"confianca\", \"observacao\"]};\nconst PROMPT = \"Você recebe um arquivo enviado por um cliente no WhatsApp. Diga se é um comprovante de pagamento brasileiro (Pix, TED, DOC, boleto, depósito) e extraia os dados exatamente como aparecem.\\nRegras:\\n- eh_comprovante=false para qualquer outra coisa (foto, print de conversa, QR code, boleto ainda não pago, tela de cobrança). Nesse caso preencha o resto com vazio e valor 0.\\n- agendamento=true se o documento for de agendamento/pagamento programado e não de pagamento concluído.\\n- valor: número em reais com ponto decimal (R$ 1.234,56 → 1234.56). 0 se não achar.\\n- data_pagamento no formato AAAA-MM-DD; hora HH:MM. Vazio se não achar.\\n- id_transacao: no Pix é o ID/código da transação ou E2E (começa com E e tem 32 caracteres); em outros tipos, o número de autenticação/controle. Copie sem espaços. Vazio se não houver.\\n- Documentos (CPF/CNPJ) e chave Pix: copie como aparecem, inclusive mascarados (***.123.456-**).\\n- Não invente: campo que não está no arquivo fica vazio.\\n- confianca: baixa se o arquivo estiver ilegível, cortado ou parecer editado; explique em observacao.\";\nconst cfg = $('Config').first().json;\nconst saida = [];\nfor (let i = 0; i < $input.all().length; i++) {\n  const item = $input.all()[i];\n  const bin = item.binary?.data;\n  if (!bin) continue;\n  const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n  if (buf.length > 20 * 1024 * 1024) continue;  // grande demais para ser comprovante\n  const mime = (bin.mimeType || '').toLowerCase();\n  let bloco;\n  if (mime.includes('pdf') || $('Tem Etiqueta?').itemMatching(i).json.anexo?.pdf) {\n    bloco = { type: 'input_file', filename: 'comprovante.pdf',\n              file_data: 'data:application/pdf;base64,' + buf.toString('base64') };\n  } else if (/^image\\/(jpeg|png|gif|webp)$/.test(mime)) {\n    bloco = { type: 'input_image', detail: 'high', image_url: `data:${mime};base64,` + buf.toString('base64') };\n  } else {\n    continue;\n  }\n  const origem = $('Tem Etiqueta?').itemMatching(i).json;  // o HTTP trocou o json pelo arquivo\n  saida.push({ pairedItem: { item: i }, json: {\n    ...origem,\n    arquivo_hash: item.json.arquivo_hash,\n    formato: bloco.type === 'input_file' ? 'pdf' : 'imagem',\n    pedido: {\n      model: cfg.modelo,\n      input: [{ role: 'user', content: [bloco, { type: 'input_text', text: PROMPT }] }],\n      text: { format: { type: 'json_schema', name: 'comprovante', strict: true, schema: SCHEMA } },\n    },\n  } });\n}\nreturn saida;\n"
+      },
+      "name": "Monta Pedido IA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1744,
+        400
+      ],
+      "id": "4e3c3941-d754-48b5-913a-51464c9b642e"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.openai.com/v1/responses",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.pedido) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "IA lê comprovante",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1952,
+        400
+      ],
+      "id": "86b7cfa9-102a-47b3-8d2a-836139b051b9",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const saida = [];\n$input.all().forEach((item, i) => {\n  const origem = $('Monta Pedido IA').itemMatching(i).json;\n  const r = item.json;\n  const partes = (r.output || []).filter(o => o.type === 'message').flatMap(o => o.content || []);\n  const recusa = partes.find(c => c.type === 'refusal');\n  const texto = partes.find(c => c.type === 'output_text')?.text;\n  if (r.status !== 'completed' || !texto) {\n    const motivo = recusa ? `IA recusou: ${recusa.refusal}`\n      : `Leitura incompleta (${r.status || 'sem resposta'}${r.incomplete_details?.reason ? ': ' + r.incomplete_details.reason : ''})`;\n    saida.push({ pairedItem: { item: i }, json: { falha: true, origem, motivo } });\n    return;\n  }\n  let d;\n  try { d = JSON.parse(texto); } catch (e) {\n    saida.push({ pairedItem: { item: i }, json: { falha: true, origem, motivo: 'Resposta da IA não é JSON' } });\n    return;\n  }\n  if (!d.eh_comprovante) return;  // foto comum: ignora em silêncio\n  const vazio = v => (v === undefined || v === null || String(v).trim() === '') ? '' : String(v).trim();\n  saida.push({ pairedItem: { item: i }, json: { origem, corpo: {\n    whatsapp: origem.whatsapp,\n    contato_nome: origem.contato_nome,\n    conversa_id: String(origem.conversa_id ?? ''),\n    mensagem_id: origem.mensagem_ref,\n    anexo_url: origem.anexo.url,\n    arquivo_hash: origem.arquivo_hash,\n    valor: d.valor > 0 ? Number(d.valor).toFixed(2) : null,\n    data_pagamento: /^\\d{4}-\\d{2}-\\d{2}$/.test(d.data_pagamento || '') ? d.data_pagamento : null,\n    id_transacao: vazio(d.id_transacao).replace(/\\s+/g, ''),\n    tipo: vazio(d.tipo),\n    pagador_nome: vazio(d.pagador_nome),\n    pagador_documento: vazio(d.pagador_documento),\n    recebedor_nome: vazio(d.recebedor_nome),\n    recebedor_documento: vazio(d.recebedor_documento),\n    recebedor_chave: vazio(d.recebedor_chave),\n    banco: vazio(d.pagador_banco),\n    dados_extraidos: { ...d, formato: origem.formato, modelo: r.model },\n  } } });\n});\nreturn saida;\n"
+      },
+      "name": "Monta Comprovante",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2176,
+        320
+      ],
+      "id": "7de7efee-4254-46e1-b733-c70bce4ca444"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eb0bc6e5-0454-48ff-961a-d9081b34c8c7",
+              "leftValue": "={{ $json.falha === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Leu?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        320
+      ],
+      "id": "2ac15d58-21f0-4dde-97fd-7cf518dc1d7f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.iptv_url }}/api/v1/comprovantes/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Api-Token",
+              "value": "={{ $('Config').first().json.iptv_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}",
+        "options": {}
+      },
+      "name": "IPTV registra comprovante",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2624,
+        240
+      ],
+      "id": "ed14a714-505a-40e0-9321-beb223b6f1ad",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst saida = [];\n$input.all().forEach((item, i) => {\n  const r = item.json;\n  const origem = $('Leu?').itemMatching(i).json.origem || {};\n  if (r.novo === false) return;  // webhook repetido: nota já foi postada\n  saida.push({ json: { conversa_id: origem.conversa_id, nota: r.nota, privada: true } });\n  if (cfg.responder_cliente && r.status === 'baixado') {\n    saida.push({ json: { conversa_id: origem.conversa_id, nota: cfg.mensagem_cliente, privada: false } });\n  }\n});\nreturn saida;\n"
+      },
+      "name": "Prepara Notas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2832,
+        160
+      ],
+      "id": "d83085b6-c4be-4c82-9873-95e8259c3391"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $json.conversa_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.nota, message_type: 'outgoing', private: $json.privada }) }}",
+        "options": {}
+      },
+      "name": "CW Nota",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3056,
+        160
+      ],
+      "id": "c2cd63a0-6806-43c2-9ad1-656e0cff7c58"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "let conversa = null;\ntry { conversa = $('Filtra Mensagem').first().json.conversa_id; } catch (e) {}\nconst j = $json;\nconst det = j.motivo || j.error?.message || j.message\n  || (typeof j.error === 'string' ? j.error : JSON.stringify(j).slice(0, 400));\nif (!conversa) return [];\nreturn [{ json: { conversa_id: conversa, privada: true,\n  nota: '⚠️ Não consegui processar o comprovante automaticamente. Confira e dê baixa manual.\\nMotivo: ' + det } }];\n"
+      },
+      "name": "Prepara Falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2832,
+        608
+      ],
+      "id": "624573df-d0d1-4cc5-8b24-93ed5863fc07"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.chatwoot_url }}/api/v1/accounts/{{ $('Config').first().json.account_id }}/conversations/{{ $json.conversa_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $('Config').first().json.chatwoot_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.nota, message_type: 'outgoing', private: true }) }}",
+        "options": {}
+      },
+      "name": "CW Nota Falha",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3056,
+        608
+      ],
+      "id": "70686bb4-366c-47f7-818a-6c19169766b9"
+    }
+  ],
+  "connections": {
+    "Webhook Chatwoot": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Filtra Mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtra Mensagem": {
+      "main": [
+        [
+          {
+            "node": "CW Etiquetas do Contato",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CW Etiquetas do Contato": {
+      "main": [
+        [
+          {
+            "node": "Tem Etiqueta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem Etiqueta?": {
+      "main": [
+        [
+          {
+            "node": "Baixa Arquivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baixa Arquivo": {
+      "main": [
+        [
+          {
+            "node": "SHA-256",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepara Falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SHA-256": {
+      "main": [
+        [
+          {
+            "node": "Monta Pedido IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monta Pedido IA": {
+      "main": [
+        [
+          {
+            "node": "IA lê comprovante",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA lê comprovante": {
+      "main": [
+        [
+          {
+            "node": "Monta Comprovante",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepara Falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monta Comprovante": {
+      "main": [
+        [
+          {
+            "node": "Leu?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leu?": {
+      "main": [
+        [
+          {
+            "node": "IPTV registra comprovante",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepara Falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IPTV registra comprovante": {
+      "main": [
+        [
+          {
+            "node": "Prepara Notas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepara Falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepara Notas": {
+      "main": [
+        [
+          {
+            "node": "CW Nota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepara Falha": {
+      "main": [
+        [
+          {
+            "node": "CW Nota Falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": {},
+  "versionId": "2dc35678-617b-4de6-a67c-dc977df2d6e8",
+  "activeVersionId": null,
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-21T17:44:48.199Z",
+      "createdAt": "2026-12-21T17:44:48.199Z",
+      "role": "workflow:owner",
+      "workflowId": "NquBC0EMRyA7Nt5I",
+      "projectId": "C5aD6UPns470KPiT",
+      "project": {
+        "updatedAt": "2026-02-18T10:56:45.246Z",
+        "createdAt": "2026-02-12T20:28:11.259Z",
+        "id": "C5aD6UPns470KPiT",
+        "name": "Ramon Duarte <ramon26player@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "creatorId": "03aed1aa-1435-40b4-9d79-a70ab09e1ab8"
+      }
+    }
+  ]
+}
